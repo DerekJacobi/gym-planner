@@ -1,0 +1,346 @@
+// Default content for every module. Edit freely: once saved, the team's data
+// in the database is used instead.
+
+export const SPACE = { width: 50, depth: 60, ceiling: 10 }; // feet
+
+// ---------------------------------------------------------------- floor plan
+export type ZoneId = 'main' | 'frontdesk' | 'office' | 'lockers';
+export type ItemKind = 'equipment' | 'room' | 'exit' | 'furniture';
+
+export type LibraryItem = {
+  type: string;
+  label: string;
+  w: number; // ft (left-right)
+  h: number; // ft (front-back)
+  kind: ItemKind;
+  clearance?: number; // ft of open space needed around it
+  useHeight?: number; // ft of headroom needed in use
+  cost?: number; // rough default unit cost for the Equipment list
+  category?: string;
+  color: string;
+  note?: string;
+};
+
+export const LIBRARY: Record<ZoneId, LibraryItem[]> = {
+  main: [
+    { type: 'power-rack', label: 'Power rack', w: 4, h: 7, kind: 'equipment', clearance: 3, useHeight: 9, cost: 1800, category: 'Strength', color: '#4b5563', note: 'Check overhead press height for tall clients' },
+    { type: 'rack-platform', label: 'Rack on platform', w: 8, h: 8, kind: 'equipment', clearance: 3, useHeight: 9, cost: 2800, category: 'Strength', color: '#b7864b', note: 'Rack + 8×8 wood/rubber platform' },
+    { type: 'half-rack', label: 'Half rack', w: 4, h: 5, kind: 'equipment', clearance: 3, useHeight: 9, cost: 1200, category: 'Strength', color: '#6b7280' },
+    { type: 'functional-trainer', label: 'Functional trainer', w: 6, h: 4, kind: 'equipment', clearance: 3, useHeight: 8, cost: 3500, category: 'Strength', color: '#374151' },
+    { type: 'leg-press', label: 'Leg press / hack squat', w: 5, h: 7, kind: 'equipment', clearance: 2, cost: 4000, category: 'Machines', color: '#1f2937' },
+    { type: 'selectorized', label: 'Selectorized machine', w: 4, h: 6, kind: 'equipment', clearance: 2, cost: 3500, category: 'Machines', color: '#111827' },
+    { type: 'dumbbell-rack', label: 'Dumbbell rack (5–50 lb)', w: 8, h: 2.5, kind: 'equipment', clearance: 3, cost: 3500, category: 'Free weights', color: '#78716c' },
+    { type: 'adj-bench', label: 'Adjustable bench', w: 2, h: 5, kind: 'equipment', clearance: 2, cost: 400, category: 'Free weights', color: '#a8a29e' },
+    { type: 'storage-rack', label: 'KB / plate storage', w: 5, h: 2, kind: 'equipment', clearance: 2, cost: 600, category: 'Free weights', color: '#a16207' },
+    { type: 'platform', label: 'Lifting platform', w: 8, h: 8, kind: 'equipment', clearance: 2, useHeight: 9.5, cost: 900, category: 'Strength', color: '#92400e' },
+    { type: 'pt-station', label: 'PT floor station (mats)', w: 8, h: 8, kind: 'equipment', clearance: 1, cost: 500, category: 'Functional', color: '#0f766e' },
+    { type: 'turf', label: 'Turf lane (sled)', w: 6, h: 30, kind: 'equipment', clearance: 1, cost: 2000, category: 'Functional', color: '#15803d' },
+    { type: 'treadmill', label: 'Treadmill', w: 3, h: 7, kind: 'equipment', clearance: 2, cost: 4500, category: 'Cardio', color: '#1d4ed8', note: 'Manufacturers want ~6.5 ft clear behind the deck' },
+    { type: 'bike', label: 'Bike / air bike', w: 2, h: 4, kind: 'equipment', clearance: 1.5, cost: 1000, category: 'Cardio', color: '#2563eb' },
+    { type: 'rower', label: 'Rower', w: 2, h: 8, kind: 'equipment', clearance: 1.5, cost: 1100, category: 'Cardio', color: '#3b82f6' },
+    { type: 'ski-erg', label: 'Ski erg', w: 2, h: 4, kind: 'equipment', clearance: 2, cost: 1000, category: 'Cardio', color: '#60a5fa' },
+    { type: 'wall-ball', label: 'Wall-ball target', w: 3, h: 3, kind: 'equipment', clearance: 3, useHeight: 10, cost: 200, category: 'Functional', color: '#be185d', note: 'Standard 10 ft target hits a 10 ft ceiling' },
+    { type: 'rope-climb', label: 'Rope climb', w: 3, h: 3, kind: 'equipment', clearance: 3, useHeight: 15, cost: 300, category: 'Functional', color: '#9d174d' },
+    { type: 'frontdesk-zone', label: 'Front desk area', w: 14, h: 10, kind: 'room', color: '#f59e0b' },
+    { type: 'office-zone', label: 'Office', w: 8, h: 10, kind: 'room', color: '#8b5cf6' },
+    { type: 'lockers-zone', label: 'Locker room', w: 10, h: 14, kind: 'room', color: '#06b6d4' },
+    { type: 'restroom', label: 'ADA restroom', w: 8, h: 8, kind: 'room', color: '#0891b2', note: '60 in turning circle inside' },
+    { type: 'storage', label: 'Storage', w: 6, h: 5, kind: 'room', color: '#94a3b8' },
+    { type: 'janitor', label: 'Janitor closet', w: 4, h: 4, kind: 'room', color: '#cbd5e1' },
+    { type: 'exit', label: 'Exit door', w: 3, h: 0.5, kind: 'exit', color: '#dc2626' },
+  ],
+  frontdesk: [
+    { type: 'desk-l', label: 'L-shaped desk', w: 8, h: 6, kind: 'furniture', clearance: 3, cost: 2500, category: 'Front desk', color: '#b45309' },
+    { type: 'desk-straight', label: 'Straight counter', w: 8, h: 2.5, kind: 'furniture', clearance: 3, cost: 1800, category: 'Front desk', color: '#d97706' },
+    { type: 'kiosk', label: 'Check-in kiosk', w: 1.5, h: 1.5, kind: 'furniture', clearance: 2, cost: 600, category: 'Front desk', color: '#0ea5e9' },
+    { type: 'retail', label: 'Retail shelf', w: 4, h: 1.5, kind: 'furniture', clearance: 2.5, cost: 400, category: 'Front desk', color: '#a3a3a3' },
+    { type: 'fridge', label: 'Drink fridge', w: 2.5, h: 2.5, kind: 'furniture', clearance: 2.5, cost: 900, category: 'Front desk', color: '#64748b' },
+    { type: 'bench-seat', label: 'Waiting bench', w: 5, h: 1.5, kind: 'furniture', clearance: 2, cost: 300, category: 'Front desk', color: '#78716c' },
+    { type: 'chair', label: 'Chair', w: 2, h: 2, kind: 'furniture', clearance: 0, cost: 150, category: 'Front desk', color: '#57534e' },
+    { type: 'exit', label: 'Door', w: 3, h: 0.5, kind: 'exit', color: '#dc2626' },
+  ],
+  office: [
+    { type: 'desk', label: 'Desk', w: 5, h: 2.5, kind: 'furniture', clearance: 0, cost: 500, category: 'Office', color: '#7c3aed' },
+    { type: 'chair', label: 'Desk chair', w: 2, h: 2, kind: 'furniture', clearance: 0, cost: 250, category: 'Office', color: '#57534e' },
+    { type: 'guest-chair', label: 'Guest chair', w: 2, h: 2, kind: 'furniture', clearance: 0, cost: 150, category: 'Office', color: '#a8a29e' },
+    { type: 'consult-table', label: 'Consult table', w: 3, h: 3, kind: 'furniture', clearance: 1.5, cost: 250, category: 'Office', color: '#6d28d9' },
+    { type: 'file', label: 'File cabinet', w: 1.5, h: 2, kind: 'furniture', clearance: 2.5, cost: 200, category: 'Office', color: '#64748b' },
+    { type: 'shelf', label: 'Bookshelf', w: 3, h: 1, kind: 'furniture', clearance: 2, cost: 150, category: 'Office', color: '#94a3b8' },
+    { type: 'scale', label: 'Body-comp scale (InBody)', w: 2, h: 3, kind: 'furniture', clearance: 2, cost: 6000, category: 'Office', color: '#0d9488' },
+    { type: 'exit', label: 'Door', w: 3, h: 0.5, kind: 'exit', color: '#dc2626' },
+  ],
+  lockers: [
+    { type: 'locker-1', label: 'Locker column 12×18 in', w: 1, h: 1.5, kind: 'furniture', clearance: 0, cost: 250, category: 'Lockers', color: '#0e7490' },
+    { type: 'locker-6', label: 'Locker bank (6 cols)', w: 6, h: 1.5, kind: 'furniture', clearance: 0, cost: 1400, category: 'Lockers', color: '#155e75' },
+    { type: 'cubby', label: 'Open cubbies', w: 4, h: 1.25, kind: 'furniture', clearance: 0, cost: 400, category: 'Lockers', color: '#22d3ee' },
+    { type: 'locker-bench', label: 'Locker bench', w: 4, h: 1.25, kind: 'furniture', clearance: 1.5, cost: 250, category: 'Lockers', color: '#78716c' },
+    { type: 'shower', label: 'Shower stall', w: 3, h: 3, kind: 'furniture', clearance: 2.5, cost: 3500, category: 'Lockers', color: '#38bdf8' },
+    { type: 'ada-shower', label: 'ADA shower', w: 5, h: 3, kind: 'furniture', clearance: 5, cost: 6000, category: 'Lockers', color: '#0284c7' },
+    { type: 'vanity', label: 'Sink vanity', w: 4, h: 2, kind: 'furniture', clearance: 2.5, cost: 1200, category: 'Lockers', color: '#94a3b8' },
+    { type: 'toilet', label: 'Toilet stall', w: 3, h: 5, kind: 'furniture', clearance: 2, cost: 2500, category: 'Lockers', color: '#cbd5e1' },
+    { type: 'exit', label: 'Door', w: 3, h: 0.5, kind: 'exit', color: '#dc2626' },
+  ],
+};
+
+export const ZONE_LINK: Record<Exclude<ZoneId, 'main'>, { type: string; label: string; fallback: [number, number] }> = {
+  frontdesk: { type: 'frontdesk-zone', label: 'Front Desk', fallback: [14, 10] },
+  office: { type: 'office-zone', label: 'Office', fallback: [8, 10] },
+  lockers: { type: 'lockers-zone', label: 'Lockers', fallback: [10, 14] },
+};
+
+export type PlanItem = { id: string; type: string; x: number; y: number; w: number; h: number; label: string };
+export type Layout = { id: string; name: string; items: PlanItem[]; notes: string };
+export type ZoneState = { layouts: Layout[]; activeId: string; chosenId: string | null };
+export type FloorplanData = { zones: Record<ZoneId, ZoneState> };
+
+const L = (id: string, name: string, items: PlanItem[], notes = ''): Layout => ({ id, name, items, notes });
+const it = (id: string, type: string, x: number, y: number, zone: ZoneId = 'main'): PlanItem => {
+  const d = LIBRARY[zone].find((i) => i.type === type)!;
+  return { id, type, x, y, w: d.w, h: d.h, label: d.label };
+};
+const sized = (p: PlanItem, w: number, h: number): PlanItem => ({ ...p, w, h });
+
+export const DEFAULT_FLOORPLAN: FloorplanData = {
+  zones: {
+    main: {
+      activeId: 'm1',
+      chosenId: null,
+      layouts: [
+        L('m1', 'Northshore concept: turf down the middle', [
+          it('e1', 'exit', 23.5, 59.5), sized(it('e2', 'exit', 0, 11), 0.5, 3),
+          // Back wall: storage, office next to the restroom and locker rooms
+          sized(it('st', 'storage', 0, 0), 6, 5), it('of', 'office-zone', 7, 0), it('rr', 'restroom', 15, 0),
+          { ...it('lm', 'lockers-zone', 23, 0), label: "Men's locker room" },
+          { ...it('lw', 'lockers-zone', 33, 0), label: "Women's locker room" },
+          it('jc', 'janitor', 43, 0),
+          // Center turf lane from the entry toward the locker rooms
+          sized(it('tf', 'turf', 21, 17), 8, 30),
+          // Left wall: racks on platforms with benches
+          it('r1', 'rack-platform', 0.5, 17), it('r2', 'rack-platform', 0.5, 28), it('r3', 'rack-platform', 0.5, 39),
+          it('b1', 'adj-bench', 11.5, 18.5), it('b2', 'adj-bench', 11.5, 29.5), it('b3', 'adj-bench', 11.5, 40.5),
+          sized(it('db', 'dumbbell-rack', 0.5, 50), 2.5, 8), it('b4', 'adj-bench', 6, 52), it('p2', 'pt-station', 11, 50),
+          // Right wall: cable + machines
+          sized(it('ft', 'functional-trainer', 45.5, 17), 4, 6), it('s1', 'selectorized', 45.5, 26), it('s2', 'selectorized', 45.5, 35),
+          it('p1', 'pt-station', 33, 17), it('t1', 'treadmill', 33, 29), it('t2', 'treadmill', 39, 29),
+          it('bk', 'bike', 33, 40), it('rw', 'rower', 37, 40),
+          // Front: entry + front desk
+          it('fd', 'frontdesk-zone', 36, 50),
+        ], 'Based on the Northshore Athletics concept: office beside the bathrooms on the back wall, turf down the center, racks left, machines right, desk by the entry.'),
+      ],
+    },
+    frontdesk: {
+      activeId: 'f1', chosenId: null,
+      layouts: [L('f1', 'Desk facing door', [it('a', 'desk-straight', 3, 1, 'frontdesk'), it('b', 'kiosk', 12, 7, 'frontdesk'), it('c', 'retail', 0.5, 8, 'frontdesk'), it('d', 'exit', 5.5, 9.5, 'frontdesk')])],
+    },
+    office: {
+      activeId: 'o1', chosenId: null,
+      layouts: [L('o1', 'Desk + consult', [it('a', 'desk', 0.5, 0.5, 'office'), it('b', 'chair', 2, 3.5, 'office'), it('c', 'consult-table', 5, 7, 'office'), it('e', 'exit', 0, 9.5, 'office')])],
+    },
+    lockers: {
+      activeId: 'l1', chosenId: null,
+      layouts: [L('l1', 'Lockers + bench', [it('a', 'locker-6', 0.5, 0, 'lockers'), sized(it('b', 'locker-6', 8.5, 0, 'lockers'), 1.5, 6), it('c', 'locker-bench', 2, 4, 'lockers'), it('d', 'shower', 0, 11, 'lockers'), it('e', 'vanity', 6, 12, 'lockers'), it('f', 'exit', 3, 13.5, 'lockers')], 'Same plan used for both the men\'s and women\'s rooms (10×14 ft each).')],
+    },
+  },
+};
+
+// ---------------------------------------------------------------- permits
+export type PermitStatus = 'todo' | 'in progress' | 'submitted' | 'approved' | 'n/a';
+export type PermitItem = { id: string; title: string; agency: string; detail: string; status: PermitStatus; cost: number; due: string; contact: string; link: string; notes: string };
+export type PermitsData = { jurisdiction: 'unknown' | 'village' | 'town'; items: PermitItem[] };
+
+const P = (id: string, title: string, agency: string, detail: string): PermitItem => ({ id, title, agency, detail, status: 'todo', cost: 0, due: '', contact: '', link: '', notes: '' });
+
+export const DEFAULT_PERMITS: PermitsData = {
+  jurisdiction: 'unknown',
+  items: [
+    P('juris', 'Confirm jurisdiction & zoning district', 'Village of Northport or Town of Huntington', 'Addresses with a Northport mailing address can be inside the Village (Village Building Dept) or in unincorporated Town of Huntington (Town Planning & Building). Check the tax map / ask the landlord. Confirm a fitness studio / "health club" is allowed in the zoning district.'),
+    P('use', 'Change of use / site plan review (if needed)', 'Planning Board / Zoning Board of Appeals', 'Needed if the previous use was different (e.g., retail → gym) or parking is short. Ask whether parking calculations for a gym trigger a variance.'),
+    P('arch', 'Hire NY-licensed architect/engineer for drawings', 'Private', 'Stamped drawings are usually required for the building permit: layout, egress, occupancy load, plumbing fixture count, ADA.'),
+    P('bldg', 'Building permit for build-out', 'Building Department', 'NYS Uniform Fire Prevention & Building Code. Submit stamped plans, contractor insurance certificates, permit fee.'),
+    P('elec', 'Electrical permit & inspection', 'Building Dept + approved 3rd-party electrical inspector', 'Treadmills often need dedicated 20A circuits. Use a Suffolk County–licensed electrician.'),
+    P('plumb', 'Plumbing permit', 'Building Department', 'For restrooms, showers, sinks. Use a Suffolk County–licensed plumber.'),
+    P('hvac', 'Mechanical / HVAC review', 'Building Department', 'Gyms need higher ventilation rates; confirm existing RTU capacity.'),
+    P('fire', 'Fire marshal review: occupancy load, exits, alarms', 'Fire Marshal (Village or Town of Huntington)', 'Occupancy posting, exit signs, emergency lights, extinguishers, fire alarm if required.'),
+    P('ada', 'ADA accessibility check', 'Building Department', 'Accessible entrance, restroom, route through the gym, counter height section at the front desk.'),
+    P('co', 'Certificate of Occupancy / Completion', 'Building Department', 'Final inspections → CO before members can use the space.'),
+    P('sign', 'Sign permit', 'Building Dept / Architectural Review Board', 'Village of Northport has historic-district design rules on Main Street area signs; check before ordering.'),
+    P('health', 'Suffolk County health review (only if showers/food)', 'Suffolk County Dept of Health Services', 'Usually not needed for a basic gym; confirm if you add showers or sell food/drinks prepared on site.'),
+    P('biz', 'Form LLC / file DBA, get EIN', 'NYS Dept of State / IRS', 'LLC formation requires NY publication within 120 days.'),
+    P('tax', 'NYS sales tax registration', 'NYS Dept of Taxation & Finance', 'NY can tax gym membership dues/admissions; separately billed personal training may be treated differently. Confirm with an accountant before setting prices.'),
+    P('ins', 'Insurance: general liability, professional, property, workers comp', 'Insurance broker', 'Landlord will want a certificate naming them. Trainers need professional liability coverage (yours or their own).'),
+    P('certs', 'Trainer certifications + CPR/AED', 'NASM / ACE / NSCA etc.', 'Keep copies on file; have an AED on site.'),
+    P('waiver', 'Member waiver & contract reviewed by an attorney', 'Attorney', 'NY health club contract rules (cancellation rights, contract length limits) apply to memberships.'),
+  ],
+};
+
+// ---------------------------------------------------------------- membership
+export type Tier = { id: string; name: string; sessionsPerMonth: number; groupSize: number; price: number; trainerPayPerSession: number; mixPct: number; notes: string };
+export type MembershipData = {
+  tiers: Tier[];
+  enrollmentFee: number;
+  foundingDiscountPct: number;
+  foundingDiscountMonths: number;
+  extraSessionPrice: number;
+  addonRevenuePerMember: number; // retail / extra sessions per member per month
+  trainers: number;
+  hoursPerTrainerWeek: number;
+  utilizationPct: number;
+};
+
+export const DEFAULT_MEMBERSHIP: MembershipData = {
+  tiers: [
+    { id: 't1', name: 'Essentials: PT 1×/wk + gym access', sessionsPerMonth: 4, groupSize: 1, price: 399, trainerPayPerSession: 40, mixPct: 30, notes: '' },
+    { id: 't2', name: 'Core: PT 2×/wk + gym access', sessionsPerMonth: 8, groupSize: 1, price: 719, trainerPayPerSession: 40, mixPct: 35, notes: 'Most popular target' },
+    { id: 't3', name: 'Elite: PT 3×/wk + gym access', sessionsPerMonth: 12, groupSize: 1, price: 999, trainerPayPerSession: 40, mixPct: 10, notes: '' },
+    { id: 't4', name: 'Partner: 2×/wk, 2 people (per person)', sessionsPerMonth: 8, groupSize: 2, price: 449, trainerPayPerSession: 45, mixPct: 15, notes: '' },
+    { id: 't5', name: 'Semi-private: 2×/wk, up to 4 (per person)', sessionsPerMonth: 8, groupSize: 4, price: 299, trainerPayPerSession: 50, mixPct: 10, notes: '' },
+  ],
+  enrollmentFee: 99,
+  foundingDiscountPct: 15,
+  foundingDiscountMonths: 12,
+  extraSessionPrice: 95,
+  addonRevenuePerMember: 15,
+  trainers: 3,
+  hoursPerTrainerWeek: 30,
+  utilizationPct: 75,
+};
+
+// ---------------------------------------------------------------- equipment
+export type EquipStatus = 'researching' | 'quoted' | 'ordered' | 'delivered';
+export type EquipLine = { id: string; category: string; item: string; qty: number; unitCost: number; vendor: string; condition: 'new' | 'used'; leadTime: string; status: EquipStatus; link: string; sourceType?: string };
+export type EquipmentData = { lines: EquipLine[]; taxShippingPct: number };
+export const DEFAULT_EQUIPMENT: EquipmentData = {
+  taxShippingPct: 12,
+  lines: [
+    { id: 'q1', category: 'Free weights', item: 'Barbells + bumper/iron plate sets', qty: 3, unitCost: 900, vendor: '', condition: 'new', leadTime: '', status: 'researching', link: '' },
+    { id: 'q2', category: 'Free weights', item: 'Kettlebell set', qty: 1, unitCost: 1200, vendor: '', condition: 'new', leadTime: '', status: 'researching', link: '' },
+    { id: 'q3', category: 'Flooring', item: 'Rubber flooring (see Build-out)', qty: 0, unitCost: 0, vendor: '', condition: 'new', leadTime: '', status: 'researching', link: '' },
+    { id: 'q4', category: 'Tech', item: 'Sound system', qty: 1, unitCost: 1500, vendor: '', condition: 'new', leadTime: '', status: 'researching', link: '' },
+    { id: 'q5', category: 'Safety', item: 'AED + first aid', qty: 1, unitCost: 1600, vendor: '', condition: 'new', leadTime: '', status: 'researching', link: '' },
+  ],
+};
+
+// ---------------------------------------------------------------- build-out
+export type BuildLine = { id: string; category: string; item: string; low: number; expected: number; high: number; hint: string; vendor: string; notes: string };
+export type BuildoutData = { lines: BuildLine[]; contingencyPct: number };
+const B = (id: string, category: string, item: string, hint: string): BuildLine => ({ id, category, item, low: 0, expected: 0, high: 0, hint, vendor: '', notes: '' });
+export const DEFAULT_BUILDOUT: BuildoutData = {
+  contingencyPct: 15,
+  lines: [
+    B('b1', 'Design & fees', 'Architect / engineer drawings', 'often $3k–$12k for a 3,000 sf fit-out'),
+    B('b2', 'Design & fees', 'Permit & filing fees', 'varies by Village/Town; ask Building Dept'),
+    B('b3', 'Construction', 'Demolition', 'depends on existing space'),
+    B('b4', 'Construction', 'Framing & drywall (office, lockers, restroom)', 'priced by linear ft of wall'),
+    B('b5', 'Construction', 'Paint', '3,000 sf + walls; $2–4/sf of wall'),
+    B('b6', 'Flooring', 'Rubber flooring 8 mm (gym floor)', '≈ $3–6/sf installed'),
+    B('b7', 'Flooring', 'Turf lane', '≈ $5–9/sf'),
+    B('b8', 'Flooring', 'Front desk / office / locker flooring (LVP/tile)', '≈ $5–12/sf installed'),
+    B('b9', 'MEP', 'HVAC upgrades / ventilation', 'gyms need more cooling & fresh air'),
+    B('b10', 'MEP', 'Electrical: dedicated circuits, outlets', 'treadmills ≈ 20A each'),
+    B('b11', 'MEP', 'Lighting (LED)', ''),
+    B('b12', 'MEP', 'Plumbing: restroom, sinks, showers', 'showers add a lot; decide early'),
+    B('b13', 'Finishes', 'Mirrors', '≈ $15–25/sf installed'),
+    B('b14', 'Finishes', 'Front desk millwork', ''),
+    B('b15', 'Tech & security', 'Wi-Fi, cameras, door access (key fob)', 'members-only access hours need fob/app entry'),
+    B('b18', 'Finishes', 'Accent mural / large wall graphic', 'statue mural wall in the concept'),
+    B('b19', 'MEP', 'Blue LED cove / strip lighting', 'perimeter accent lighting in the concept'),
+    B('b20', 'Finishes', 'Wood-slat feature wall behind desk', ''),
+    B('b16', 'Signage', 'Exterior sign + interior graphics', 'needs sign permit'),
+    B('b17', 'Life safety', 'Exit signs, emergency lights, extinguishers', ''),
+  ],
+};
+
+// ---------------------------------------------------------------- projections
+export type Expense = { id: string; name: string; monthly: number };
+export type Scenario = { presaleMembers: number; newPerMonth: number; churnPct: number };
+export type ProjectionsData = {
+  openingDate: string; // YYYY-MM
+  presaleWeeks: number;
+  preOpenMonths: number; // months paying rent before opening (build-out)
+  presaleMarketing: number;
+  startingCash: number; // loans + investment
+  processingPct: number;
+  months: number;
+  expenses: Expense[];
+  scenarios: { conservative: Scenario; expected: Scenario; optimistic: Scenario };
+  active: 'conservative' | 'expected' | 'optimistic';
+};
+export const DEFAULT_PROJECTIONS: ProjectionsData = {
+  openingDate: '2027-06',
+  presaleWeeks: 8,
+  preOpenMonths: 3,
+  presaleMarketing: 6000,
+  startingCash: 250000,
+  processingPct: 3,
+  months: 24,
+  expenses: [
+    { id: 'x1', name: 'Rent (placeholder: enter your lease)', monthly: 7500 },
+    { id: 'x2', name: 'CAM / property tax pass-through', monthly: 1000 },
+    { id: 'x3', name: 'Utilities (electric, water, gas)', monthly: 1200 },
+    { id: 'x4', name: 'Insurance', monthly: 450 },
+    { id: 'x5', name: 'Gym software', monthly: 250 },
+    { id: 'x6', name: 'Cleaning service', monthly: 1200 },
+    { id: 'x7', name: 'Equipment maintenance / HVAC contract', monthly: 300 },
+    { id: 'x8', name: 'Marketing', monthly: 1500 },
+    { id: 'x9', name: 'Internet / phone', monthly: 200 },
+    { id: 'x10', name: 'Front desk / manager payroll', monthly: 0 },
+    { id: 'x11', name: 'Loan payment', monthly: 0 },
+    { id: 'x12', name: 'Misc / supplies', monthly: 400 },
+  ],
+  scenarios: {
+    conservative: { presaleMembers: 25, newPerMonth: 6, churnPct: 5 },
+    expected: { presaleMembers: 40, newPerMonth: 10, churnPct: 4 },
+    optimistic: { presaleMembers: 60, newPerMonth: 15, churnPct: 3 },
+  },
+  active: 'expected',
+};
+
+// ---------------------------------------------------------------- vendors
+export type VendorRow = { id: string; name: string; monthly: number; setup: number; features: string; pros: string; cons: string; link: string; chosen: boolean };
+export type VendorsData = { software: VendorRow[]; cleaning: VendorRow[]; maintenance: VendorRow[] };
+const V = (id: string, name: string, features = ''): VendorRow => ({ id, name, monthly: 0, setup: 0, features, pros: '', cons: '', link: '', chosen: false });
+export const DEFAULT_VENDORS: VendorsData = {
+  software: [
+    V('s1', 'PushPress', 'Memberships, billing, check-in, app'),
+    V('s2', 'Mindbody', 'Scheduling, billing, marketplace'),
+    V('s3', 'Glofox', 'Branded app, billing, scheduling'),
+    V('s4', 'WellnessLiving', 'Scheduling, billing, marketing'),
+    V('s5', 'Zen Planner', 'Memberships, billing, scheduling'),
+    V('s6', 'Trainerize', 'Workout programming & client app (pairs with billing software)'),
+    V('s7', 'TrueCoach', 'Workout programming for coaches'),
+  ],
+  cleaning: [V('c1', 'Quote 1'), V('c2', 'Quote 2'), V('c3', 'Quote 3')],
+  maintenance: [V('m1', 'Equipment service: quote 1'), V('m2', 'HVAC service contract: quote 1')],
+};
+
+// ---------------------------------------------------------------- colors
+export type Palette = { id: string; name: string; primary: string; accent: string; neutral: string; floor: string; wall: string; votes: string[]; notes: string };
+export type ColorsData = { palettes: Palette[]; chosenId: string | null; gymName: string };
+export const DEFAULT_COLORS: ColorsData = {
+  gymName: 'Northshore Athletics',
+  chosenId: null,
+  palettes: [
+    { id: 'c0', name: 'Northshore: black + electric blue', primary: '#0b0b0d', accent: '#1f5bff', neutral: '#2a2b30', floor: '#161616', wall: '#111114', votes: [], notes: 'From the concept renders: matte black walls/ceiling, electric-blue LED cove lighting, wood-slat front desk and platforms, black-and-white statue mural accent wall.' },
+    { id: 'c1', name: 'Harbor Navy', primary: '#1e3a5f', accent: '#f2a541', neutral: '#e8e4dc', floor: '#2b2b2b', wall: '#f5f3ee', votes: [], notes: 'Nod to Northport harbor' },
+    { id: 'c2', name: 'Forest & Brass', primary: '#20402f', accent: '#c8a24a', neutral: '#ece8df', floor: '#1f1f1f', wall: '#f4f1ea', votes: [], notes: '' },
+    { id: 'c3', name: 'Charcoal & Coral', primary: '#2f3437', accent: '#ff6b57', neutral: '#d9d9d9', floor: '#151515', wall: '#fafafa', votes: [], notes: '' },
+    { id: 'c4', name: 'Clean White & Electric Blue', primary: '#0b5fff', accent: '#00c2a8', neutral: '#eef1f5', floor: '#3a3a3a', wall: '#ffffff', votes: [], notes: '' },
+  ],
+};
+
+// ---------------------------------------------------------------- suggested decisions
+export const SUGGESTED_DECISIONS: Record<string, string[]> = {
+  floorplan: ['Choose main floor layout', 'Choose front desk layout', 'Choose office layout', 'Choose locker layout', 'Showers: yes or no?'],
+  permits: ['Confirm jurisdiction (Village vs Town)', 'Pick architect', 'Pick general contractor'],
+  membership: ['Final tier lineup', 'Founding member offer', 'Trainer pay model (per session vs hourly)'],
+  equipment: ['New vs used equipment', 'Primary equipment vendor'],
+  buildout: ['Approve build-out budget', 'Flooring choice'],
+  projections: ['Opening date', 'Presale start date', 'Financing amount'],
+  vendors: ['Gym software', 'Cleaning company', 'Maintenance provider'],
+  colors: ['Gym colors', 'Logo direction'],
+};
+
+export const SECTION_NAMES: Record<string, string> = {
+  floorplan: 'Floor Plan', permits: 'Permits', membership: 'Membership & Pricing', equipment: 'Equipment',
+  buildout: 'Build-out', projections: 'Projections', vendors: 'Vendors', colors: 'Colors',
+};
