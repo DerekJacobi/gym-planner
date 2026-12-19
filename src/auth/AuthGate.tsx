@@ -1,70 +1,48 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import { useState, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { setCurrentEmail } from '../lib/store';
 
-/** Shows a sign-in page until an invited team member is signed in. */
+// Email-only login: the email is checked against the team list (allowed_members)
+// and remembered in this browser. No email is sent and there is no password,
+// so this is a convenience gate, not security (see supabase/email-only-login.sql).
+const KEY = 'gymplanner:email';
+
 export function AuthGate({ children }: { children: (email: string, signOut: () => void) => ReactNode }) {
-  const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [member, setMember] = useState<boolean | undefined>(undefined);
-
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    if (!supabase || !session) { setMember(undefined); return; }
-    setCurrentEmail(session.user.email ?? 'unknown');
-    supabase.rpc('is_member').then(({ data, error }) => setMember(!error && data === true));
-  }, [session]);
+  const [email, setEmail] = useState<string | null>(() => localStorage.getItem(KEY));
 
   if (!supabase) { setCurrentEmail('local'); return <>{children('Local mode (this browser only)', () => {})}</>; }
-  const signOut = () => supabase!.auth.signOut();
-  if (session === undefined || (session && member === undefined)) return <div className="signin"><div className="card">Loading…</div></div>;
-  if (!session) return <SignIn />;
-  if (!member)
-    return (
-      <div className="signin"><div className="card">
-        <h2>Not on the team list</h2>
-        <p className="small">{session.user.email} isn’t invited yet. Ask an owner to add this email to <code>allowed_members</code> in Supabase.</p>
-        <button onClick={signOut}>Sign out</button>
-      </div></div>
-    );
-  return <>{children(session.user.email ?? '', signOut)}</>;
+
+  const signOut = () => { localStorage.removeItem(KEY); setEmail(null); };
+  if (!email) return <SignIn onIn={(e) => { localStorage.setItem(KEY, e); setEmail(e); }} />;
+  setCurrentEmail(email);
+  return <>{children(email, signOut)}</>;
 }
 
-function SignIn() {
+function SignIn({ onIn }: { onIn: (email: string) => void }) {
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const go = async () => {
-    setErr('');
-    const { error } = await supabase!.auth.signInWithOtp({
-      email: email.trim().toLowerCase(),
-      options: { emailRedirectTo: window.location.origin + window.location.pathname },
-    });
-    if (error) setErr(error.message); else setSent(true);
+    const e = email.trim().toLowerCase();
+    if (!e) return;
+    setErr(''); setBusy(true);
+    const { data, error } = await supabase!.rpc('check_member', { p_email: e });
+    setBusy(false);
+    if (error) setErr('Couldn’t reach the database. Try again in a moment.');
+    else if (data === true) onIn(e);
+    else setErr('That email isn’t on the team list.');
   };
   return (
     <div className="signin">
       <div className="card">
         <h2>Team sign-in</h2>
-        {sent ? (
-          <p className="small">Check <b>{email}</b> for a sign-in link.</p>
-        ) : (
-          <>
-            <p className="small muted">Enter your email and we’ll send you a sign-in link. Only invited team members can see the plan.</p>
-            <div className="row">
-              <input type="email" style={{ borderColor: 'var(--line)' }} placeholder="you@email.com" value={email}
-                onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} />
-              <button className="primary" onClick={go}>Send link</button>
-            </div>
-            {err && <p className="small" style={{ color: 'var(--err)' }}>{err}</p>}
-          </>
-        )}
+        <p className="small muted">Enter your team email to open the plan.</p>
+        <div className="row">
+          <input type="email" style={{ borderColor: 'var(--line)' }} placeholder="you@email.com" value={email}
+            onChange={(ev) => setEmail(ev.target.value)} onKeyDown={(ev) => ev.key === 'Enter' && go()} />
+          <button className="primary" onClick={go} disabled={busy}>{busy ? 'Checking…' : 'Sign in'}</button>
+        </div>
+        {err && <p className="small" style={{ color: 'var(--err)' }}>{err}</p>}
       </div>
     </div>
   );

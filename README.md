@@ -4,7 +4,7 @@ A private team website for planning the gym opening in Northport, NY (36′ wide
 
 **Pages:** Dashboard · Floor Plan (drag-and-drop, with Front Desk / Office / Lockers sub-plans) · Permits · Membership & Pricing · Equipment · Build-out · Presale & Projections · Software & Vendors · Colors & Brand. Each page has a decision log with comments.
 
-The site is public on the internet, but visitors see only a sign-in page. Data lives in Supabase and only emails you invite can read or change it.
+The site is public on the internet. Visitors see a sign-in page that accepts only the team's emails (no email link, no password). **This is not real security:** with `supabase/email-only-login.sql` applied, anyone with the site's public key can read and change the data. Don't store anything there you'd mind becoming public.
 
 Without Supabase settings the site runs in **local mode**: everything saves in that browser only. That's handy for trying it out.
 
@@ -15,7 +15,8 @@ Without Supabase settings the site runs in **local mode**: everything saves in t
 ### 1. Supabase (shared database + sign-in)
 1. Create a free account at <https://supabase.com> → **New project**.
 2. Open **SQL Editor**, paste all of [`supabase/schema.sql`](supabase/schema.sql) and click **Run**. Then do the same with `supabase/team.sql` (your team's emails, one line each). `team.sql` is kept out of git so emails aren't published; if you don't have it, copy the commented example at the top of `schema.sql`.
-3. **Authentication → URL Configuration:** set **Site URL** to your Pages address (step 2 below), e.g. `https://YOUR-USERNAME.github.io/gym-planner/`. Add it under **Redirect URLs** too, plus `http://localhost:5173/` for local testing.
+3. Run `supabase/email-only-login.sql` the same way (email-only login).
+4. **Authentication → URL Configuration** (only needed for email-link sign-in, which the site no longer uses): set **Site URL** to your Pages address (step 2 below), e.g. `https://YOUR-USERNAME.github.io/gym-planner/`. Add it under **Redirect URLs** too, plus `http://localhost:5173/` for local testing.
 4. **Project Settings → API:** copy the **Project URL** and the **anon public** key. The anon key is meant to be public; the database rules (row-level security) are what keep data private.
 5. (Optional, recommended) **Authentication → Providers → Email:** turn off “Allow new users to sign up”, and invite partners from **Authentication → Users → Invite**. Even with signups on, people not in `allowed_members` can't see any data.
 

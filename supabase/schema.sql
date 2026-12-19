@@ -88,3 +88,5 @@ grant usage on schema public to authenticated;
 grant select on public.allowed_members to authenticated;
 grant select, insert, update, delete on public.sections, public.decisions, public.comments to authenticated;
 grant execute on function public.is_member() to authenticated;
+
+-- Email-only login: see supabase/email-only-login.sql (run it after this file).
