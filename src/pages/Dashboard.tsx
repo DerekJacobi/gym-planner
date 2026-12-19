@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useDecisions } from '../components/DecisionPanel';
 import { useSectionValue } from '../lib/useSection';
 import { useProjection } from './Projections';
-import { DEFAULT_BUILDOUT, DEFAULT_EQUIPMENT, DEFAULT_FLOORPLAN, DEFAULT_PERMITS, DEFAULT_VENDORS, DEFAULT_COLORS, SECTION_NAMES } from '../data/seeds';
+import { DEFAULT_BUILDOUT, DEFAULT_EQUIPMENT, DEFAULT_FLOORPLAN, DEFAULT_PERMITS, DEFAULT_VENDORS, DEFAULT_COLORS, SECTION_NAMES, SPACE } from '../data/seeds';
 import { buildoutTotals, capacity, equipmentTotal } from '../lib/calc';
 import { $, Kpi, PageHead } from '../components/ui';
 
@@ -35,7 +35,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHead title={`${colors.gymName || 'Gym'}: opening plan`} sub="50′ × 60′ · 3,000 sq ft · 10′ ceilings · Northport, NY · personal-training gym" />
+      <PageHead title={`${colors.gymName || 'Gym'}: opening plan`} sub={`${SPACE.width}′ wide × ${SPACE.depth}′ deep · ${(SPACE.width * SPACE.depth).toLocaleString()} sq ft · ${SPACE.ceiling}′ ceilings · Northport, NY · personal-training gym`} />
       <div className="kpis">
         <Kpi label="Equipment" value={$(equipmentTotal(e).total)} />
         <Kpi label="Build-out (expected)" value={$(buildoutTotals(b).expectedC)} />

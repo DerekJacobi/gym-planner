@@ -100,6 +100,12 @@ export default function FloorPlan() {
         <button onClick={() => newLayout(false)}>New blank</button>
         <button onClick={() => { const n = prompt('Rename layout:', layout.name); if (n) setLayout((l) => ({ ...l, name: n })); }}>Rename</button>
         <button onClick={deleteLayout}>Delete</button>
+        <button title="Adds the built-in starter layout for this tab as a new option" onClick={() => {
+          const starter = DEFAULT_FLOORPLAN.zones[zone].layouts[0];
+          const id = uid();
+          setZoneState({ layouts: [...z.layouts, { ...starter, id, name: 'Starter: ' + starter.name, items: starter.items.map((i) => ({ ...i })) }], activeId: id });
+          setSel(null);
+        }}>+ Starter layout</button>
         <button className={z.chosenId === layout.id ? 'sel' : ''} onClick={() => setZoneState({ chosenId: z.chosenId === layout.id ? null : layout.id })}>{z.chosenId === layout.id ? '★ Chosen' : '☆ Mark as chosen'}</button>
         <span className="spacer" />
         <label className="row small" style={{ gap: 4 }}><input type="checkbox" checked={halos} onChange={(e) => setHalos(e.target.checked)} /> Clearance zones</label>

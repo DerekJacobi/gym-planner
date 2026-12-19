@@ -1,7 +1,7 @@
 // Default content for every module. Edit freely: once saved, the team's data
 // in the database is used instead.
 
-export const SPACE = { width: 50, depth: 60, ceiling: 10 }; // feet
+export const SPACE = { width: 36, depth: 62, ceiling: 10 }; // feet: width = entry wall, depth = entry to back wall
 
 // ---------------------------------------------------------------- floor plan
 export type ZoneId = 'main' | 'frontdesk' | 'office' | 'lockers';
@@ -107,25 +107,24 @@ export const DEFAULT_FLOORPLAN: FloorplanData = {
       chosenId: null,
       layouts: [
         L('m1', 'Northshore concept: turf down the middle', [
-          it('e1', 'exit', 23.5, 59.5), sized(it('e2', 'exit', 0, 11), 0.5, 3),
-          // Back wall: storage, office next to the restroom and locker rooms
-          sized(it('st', 'storage', 0, 0), 6, 5), it('of', 'office-zone', 7, 0), it('rr', 'restroom', 15, 0),
-          { ...it('lm', 'lockers-zone', 23, 0), label: "Men's locker room" },
-          { ...it('lw', 'lockers-zone', 33, 0), label: "Women's locker room" },
-          it('jc', 'janitor', 43, 0),
+          it('e1', 'exit', 16.5, 61.5), sized(it('e2', 'exit', 0, 14), 0.5, 3),
+          // Back wall: office next to the restroom, then the two locker rooms
+          it('of', 'office-zone', 0, 0), it('rr', 'restroom', 8, 0),
+          { ...it('lm', 'lockers-zone', 16, 0), label: "Men's locker room" },
+          { ...it('lw', 'lockers-zone', 26, 0), label: "Women's locker room" },
+          sized(it('st', 'storage', 0, 10), 8, 4), it('jc', 'janitor', 8, 8),
           // Center turf lane from the entry toward the locker rooms
-          sized(it('tf', 'turf', 21, 17), 8, 30),
-          // Left wall: racks on platforms with benches
-          it('r1', 'rack-platform', 0.5, 17), it('r2', 'rack-platform', 0.5, 28), it('r3', 'rack-platform', 0.5, 39),
-          it('b1', 'adj-bench', 11.5, 18.5), it('b2', 'adj-bench', 11.5, 29.5), it('b3', 'adj-bench', 11.5, 40.5),
-          sized(it('db', 'dumbbell-rack', 0.5, 50), 2.5, 8), it('b4', 'adj-bench', 6, 52), it('p2', 'pt-station', 11, 50),
-          // Right wall: cable + machines
-          sized(it('ft', 'functional-trainer', 45.5, 17), 4, 6), it('s1', 'selectorized', 45.5, 26), it('s2', 'selectorized', 45.5, 35),
-          it('p1', 'pt-station', 33, 17), it('t1', 'treadmill', 33, 29), it('t2', 'treadmill', 39, 29),
-          it('bk', 'bike', 33, 40), it('rw', 'rower', 37, 40),
+          sized(it('tf', 'turf', 14, 18), 8, 30),
+          // Left wall: racks on platforms
+          it('r1', 'rack-platform', 0.5, 18), it('r2', 'rack-platform', 0.5, 29), it('r3', 'rack-platform', 0.5, 40),
+          // Front left: dumbbells + benches by the entry
+          sized(it('db', 'dumbbell-rack', 0.5, 51), 2.5, 8), it('b1', 'adj-bench', 6, 52), it('b2', 'adj-bench', 10, 52),
+          // Right side: cardio next to the turf, cable + machines on the wall
+          it('t1', 'treadmill', 24, 17), it('t2', 'treadmill', 24, 27), it('bk', 'bike', 24.5, 36), it('rw', 'rower', 24.5, 42),
+          sized(it('ft', 'functional-trainer', 31.5, 17), 4, 6), it('s1', 'selectorized', 31.5, 26), it('s2', 'selectorized', 31.5, 35), it('s3', 'selectorized', 31.5, 44),
           // Front: entry + front desk
-          it('fd', 'frontdesk-zone', 36, 50),
-        ], 'Based on the Northshore Athletics concept: office beside the bathrooms on the back wall, turf down the center, racks left, machines right, desk by the entry.'),
+          it('fd', 'frontdesk-zone', 22, 52),
+        ], 'Based on the Northshore Athletics concept, fitted to 36 ft × 62 ft: office beside the restroom and locker rooms on the back wall, turf down the center, racks left, cardio and machines right, desk by the entry.'),
       ],
     },
     frontdesk: {
@@ -227,11 +226,11 @@ const B = (id: string, category: string, item: string, hint: string): BuildLine 
 export const DEFAULT_BUILDOUT: BuildoutData = {
   contingencyPct: 15,
   lines: [
-    B('b1', 'Design & fees', 'Architect / engineer drawings', 'often $3k–$12k for a 3,000 sf fit-out'),
+    B('b1', 'Design & fees', 'Architect / engineer drawings', 'often $3k–$12k for a ~2,200 sf fit-out'),
     B('b2', 'Design & fees', 'Permit & filing fees', 'varies by Village/Town; ask Building Dept'),
     B('b3', 'Construction', 'Demolition', 'depends on existing space'),
     B('b4', 'Construction', 'Framing & drywall (office, lockers, restroom)', 'priced by linear ft of wall'),
-    B('b5', 'Construction', 'Paint', '3,000 sf + walls; $2–4/sf of wall'),
+    B('b5', 'Construction', 'Paint', '2,232 sf + walls; $2–4/sf of wall'),
     B('b6', 'Flooring', 'Rubber flooring 8 mm (gym floor)', '≈ $3–6/sf installed'),
     B('b7', 'Flooring', 'Turf lane', '≈ $5–9/sf'),
     B('b8', 'Flooring', 'Front desk / office / locker flooring (LVP/tile)', '≈ $5–12/sf installed'),
