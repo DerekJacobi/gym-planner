@@ -1,36 +1,56 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSection } from '../lib/useSection';
-import { DEFAULT_FLOORPLAN, LIBRARY, SPACE, ZONE_LINK, type FloorplanData, type Layout, type LibraryItem, type PlanItem, type ZoneId } from '../data/seeds';
-import { checkLayout, exitClearZone, fmtFt, money, sum, type Warning } from '../lib/calc';
+import { useSection, useSectionValue } from '../lib/useSection';
+import { DEFAULT_EQUIPMENT, DEFAULT_FLOORPLAN, SPACE, ZONE_LINK, type FloorplanData, type Layout, type LibraryItem, type PlanItem, type ZoneState } from '../data/seeds';
+import { checkLayout, exitClearZone, fmtFt, libraryFor, libZone, lockerRooms, money, sum, type Warning } from '../lib/calc';
 import { Field, Num, PageHead, uid } from '../components/ui';
 import { DecisionPanel } from '../components/DecisionPanel';
 
-const ZONES: { id: ZoneId; label: string }[] = [
-  { id: 'main', label: 'Whole space' }, { id: 'frontdesk', label: 'Front Desk' }, { id: 'office', label: 'Office' }, { id: 'lockers', label: 'Lockers' },
-];
+/** Tabs: whole space, front desk, office, then one tab per locker room in the main plan. */
+function zoneTabs(fp: FloorplanData): { id: string; label: string }[] {
+  const rooms = lockerRooms(fp);
+  return [
+    { id: 'main', label: 'Whole space' }, { id: 'frontdesk', label: 'Front Desk' }, { id: 'office', label: 'Office' },
+    ...(rooms.length ? rooms.map((r) => ({ id: 'room:' + r.id, label: r.label })) : [{ id: 'lockers', label: 'Lockers' }]),
+  ];
+}
 
-const pickLayout = (z: FloorplanData['zones'][ZoneId], id?: string | null) => z.layouts.find((l) => l.id === (id ?? z.activeId)) ?? z.layouts[0];
+const pickLayout = (z: ZoneState, id?: string | null) => z.layouts.find((l) => l.id === (id ?? z.activeId)) ?? z.layouts[0];
 
 /** Size of a zone: the whole space, or the matching room block in the main plan. */
-function zoneSize(fp: FloorplanData, zone: ZoneId): { W: number; H: number; count: number } {
-  if (zone === 'main') return { W: SPACE.width, H: SPACE.depth, count: 1 };
+function zoneSize(fp: FloorplanData, zone: string): { W: number; H: number; source?: string } {
+  if (zone === 'main') return { W: SPACE.width, H: SPACE.depth };
   const main = pickLayout(fp.zones.main, fp.zones.main.chosenId ?? fp.zones.main.activeId);
-  const rooms = main.items.filter((i) => i.type === ZONE_LINK[zone].type);
-  const r = rooms[0];
-  return r ? { W: r.w, H: r.h, count: rooms.length } : { W: ZONE_LINK[zone].fallback[0], H: ZONE_LINK[zone].fallback[1], count: 0 };
+  if (zone.startsWith('room:')) {
+    const r = main.items.find((i) => i.id === zone.slice(5));
+    if (r) return { W: r.w, H: r.h, source: r.label };
+  }
+  const link = ZONE_LINK[libZone(zone) as keyof typeof ZONE_LINK];
+  const r = main.items.find((i) => i.type === link.type);
+  return r ? { W: r.w, H: r.h, source: r.label } : { W: link.fallback[0], H: link.fallback[1] };
 }
 
 export default function FloorPlan() {
   const { value: fp, update, state, meta } = useSection('floorplan', DEFAULT_FLOORPLAN);
-  const [zone, setZone] = useState<ZoneId>('main');
+  const catalog = useSectionValue('equipment', DEFAULT_EQUIPMENT).catalog;
+  const [zone, setZoneKey] = useState<string>('main');
   const [sel, setSel] = useState<string | null>(null);
   const [compare, setCompare] = useState(false);
   const [halos, setHalos] = useState(true);
 
-  const z = fp.zones[zone];
+  const tabs = zoneTabs(fp);
+  const z = fp.zones[zone] ?? fp.zones[libZone(zone)];
   const layout = pickLayout(z);
-  const lib = LIBRARY[zone];
-  const { W, H, count } = zoneSize(fp, zone);
+  const lib = useMemo(() => libraryFor(zone, catalog), [zone, catalog]);
+  const { W, H, source } = zoneSize(fp, zone);
+  // A locker room gets its own plan the first time it's opened, copied from the shared Lockers plan.
+  const setZone = (key: string) => {
+    if (key.startsWith('room:') && !fp.zones[key]) {
+      const base = fp.zones.lockers;
+      update((prev) => ({ ...prev, zones: { ...prev.zones, [key]: { ...base, layouts: base.layouts.map((l) => ({ ...l, items: l.items.map((i) => ({ ...i })) })) } } }));
+    }
+    setZoneKey(key);
+  };
+  if (zone !== 'main' && !tabs.some((t) => t.id === zone)) setTimeout(() => setZoneKey('main'));
   const snap = zone === 'main' ? 0.5 : 0.25;
   const warnings = useMemo(() => checkLayout(layout.items, lib, W, H, SPACE.ceiling), [layout.items, lib, W, H]);
   const selected = layout.items.find((i) => i.id === sel) ?? null;
@@ -89,7 +109,7 @@ export default function FloorPlan() {
     <>
       <PageHead title="Floor Plan" sub={`${SPACE.width}′ wide × ${SPACE.depth}′ deep · ${SPACE.ceiling}′ ceiling · drag to move, corner handle to resize, R to rotate, Delete to remove`} state={state} meta={meta} />
       <div className="tabs">
-        {ZONES.map((t) => <button key={t.id} className={zone === t.id ? 'on' : ''} onClick={() => { setZone(t.id); setSel(null); }}>{t.label}{fp.zones[t.id].chosenId ? ' ★' : ''}</button>)}
+        {tabs.map((t) => <button key={t.id} className={zone === t.id ? 'on' : ''} onClick={() => { setZone(t.id); setSel(null); }}>{t.label}{fp.zones[t.id]?.chosenId ? ' ★' : ''}</button>)}
       </div>
 
       <div className="row" style={{ marginBottom: 12 }}>
@@ -101,7 +121,7 @@ export default function FloorPlan() {
         <button onClick={() => { const n = prompt('Rename layout:', layout.name); if (n) setLayout((l) => ({ ...l, name: n })); }}>Rename</button>
         <button onClick={deleteLayout}>Delete</button>
         <button title="Adds the built-in starter layout for this tab as a new option" onClick={() => {
-          const starter = DEFAULT_FLOORPLAN.zones[zone].layouts[0];
+          const starter = DEFAULT_FLOORPLAN.zones[libZone(zone)].layouts[0];
           const id = uid();
           setZoneState({ layouts: [...z.layouts, { ...starter, id, name: 'Starter: ' + starter.name, items: starter.items.map((i) => ({ ...i })) }], activeId: id });
           setSel(null);
@@ -114,9 +134,9 @@ export default function FloorPlan() {
 
       {zone !== 'main' && (
         <div className="banner" style={{ background: '#eff6ff', borderColor: '#bfdbfe', color: '#1e40af' }}>
-          {count > 0
-            ? <>This room is {fmtFt(W)} × {fmtFt(H)}, taken from the {ZONE_LINK[zone].label} block in the {fp.zones.main.chosenId ? 'chosen' : 'current'} whole-space layout. Resize it there to change it here.{count > 1 && ` This plan is used for all ${count} ${ZONE_LINK[zone].label.toLowerCase()} rooms.`}</>
-            : <>No {ZONE_LINK[zone].label} block is in the whole-space layout yet, so a default {fmtFt(W)} × {fmtFt(H)} room is shown.</>}
+          {source
+            ? <>This room is {fmtFt(W)} × {fmtFt(H)}, taken from the “{source}” block in the {fp.zones.main.chosenId ? 'chosen' : 'current'} whole-space layout. Resize it there to change it here.{zone.startsWith('room:') && ' Each locker room has its own plan.'}</>
+            : <>This room isn’t in the whole-space layout yet, so a default {fmtFt(W)} × {fmtFt(H)} room is shown.</>}
         </div>
       )}
 
@@ -217,7 +237,7 @@ export default function FloorPlan() {
 
 // ------------------------------------------------------------------ canvas
 function Canvas({ items, lib, W, H, zone, snap = 0.5, sel, setSel, warnings, halos, onMove, readOnly }: {
-  items: PlanItem[]; lib: LibraryItem[]; W: number; H: number; zone: ZoneId; snap?: number; sel?: string | null; setSel?: (id: string | null) => void;
+  items: PlanItem[]; lib: LibraryItem[]; W: number; H: number; zone: string; snap?: number; sel?: string | null; setSel?: (id: string | null) => void;
   warnings: Warning[]; halos: boolean; onMove?: (id: string, p: Partial<PlanItem>) => void; readOnly?: boolean;
 }) {
   const svg = useRef<SVGSVGElement>(null);
@@ -265,7 +285,7 @@ function Canvas({ items, lib, W, H, zone, snap = 0.5, sel, setSel, warnings, hal
   for (let y = 0; y <= H + 1e-6; y += gridStep) lines.push(<line key={'y' + y} x1={0} y1={y} x2={W} y2={y} stroke={Math.abs(y % 5) < 1e-6 ? '#d6dae0' : '#eef0f3'} strokeWidth={0.05} />);
 
   // draw rooms first, then equipment, exits last
-  const order = { room: 0, equipment: 1, furniture: 1, exit: 2 } as const;
+  const order = { room: 0, equipment: 1, furniture: 1, exit: 2, mirror: 2 } as const;
   const sorted = [...items].sort((a, b) => order[lib.find((d) => d.type === a.type)?.kind ?? 'equipment'] - order[lib.find((d) => d.type === b.type)?.kind ?? 'equipment']);
 
   return (
@@ -290,7 +310,7 @@ function Canvas({ items, lib, W, H, zone, snap = 0.5, sel, setSel, warnings, hal
         const d = lib.find((x) => x.type === it.type);
         const color = d?.color ?? '#999';
         const isRoom = d?.kind === 'room';
-        const isExit = d?.kind === 'exit';
+        const isExit = d?.kind === 'exit' || d?.kind === 'mirror'; // thin wall items: solid, no label
         const isSel = sel === it.id;
         const vertical = it.h > it.w * 1.6 && !isRoom;
         const along = vertical ? it.h : it.w, across = vertical ? it.w : it.h;

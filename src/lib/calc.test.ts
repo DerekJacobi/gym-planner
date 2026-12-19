@@ -1,59 +1,107 @@
 import { describe, expect, it } from 'vitest';
-import { blendedMember, capacity, checkLayout, gapBetween, project, tierEconomics } from './calc';
-import { DEFAULT_FLOORPLAN, DEFAULT_MEMBERSHIP, DEFAULT_PROJECTIONS, LIBRARY, SPACE, ZONE_LINK, type MembershipData, type ProjectionsData } from '../data/seeds';
+import { autoBuildout, blendedMember, capacity, checkLayout, equipmentTotal, gapBetween, libraryFor, placedCounts, project, tierEconomics } from './calc';
+import { DEFAULT_BUILDOUT, DEFAULT_EQUIPMENT, DEFAULT_FLOORPLAN, DEFAULT_MEMBERSHIP, DEFAULT_PROJECTIONS, LIBRARY, SPACE, ZONE_LINK, type FloorplanData, type MembershipData, type ProjectionsData } from '../data/seeds';
 
+// Billing is bi-weekly (26 bills/yr). 3 sessions/week = 13 a month; $240/bill = $520 a month.
 const simpleMembership: MembershipData = {
   ...DEFAULT_MEMBERSHIP,
-  tiers: [{ id: 'a', name: 'A', sessionsPerMonth: 4, groupSize: 1, price: 400, trainerPayPerSession: 50, mixPct: 100, notes: '' }],
+  tiers: [{ id: 'a', name: 'A', sessionsPerWeek: 3, groupSize: 1, price: 240, trainerPayPerSession: 20, mixPct: 100, notes: '' }],
   enrollmentFee: 0, foundingDiscountPct: 0, addonRevenuePerMember: 0,
-  trainers: 1, hoursPerTrainerWeek: 30, utilizationPct: 100,
+  trainers: 1, hoursPerTrainerWeek: 26, utilizationPct: 100, sessionMinutes: 60,
 };
 
 describe('membership math', () => {
-  it('tier economics', () => {
-    const e = tierEconomics({ id: 'x', name: '', sessionsPerMonth: 8, groupSize: 2, price: 450, trainerPayPerSession: 45, mixPct: 0, notes: '' });
-    expect(e.trainerSessions).toBe(4);
-    expect(e.trainerCost).toBe(180);
-    expect(e.margin).toBe(270);
+  it('tier economics with bi-weekly billing', () => {
+    const e = tierEconomics({ id: 'x', name: '', sessionsPerWeek: 2, groupSize: 2, price: 450, trainerPayPerSession: 45, mixPct: 0, notes: '' });
+    expect(e.monthlyPrice).toBeCloseTo(975);
+    expect(e.sessionsPerMonth).toBeCloseTo(8.667, 2);
+    expect(e.trainerSessions).toBeCloseTo(4.333, 2);
+    expect(e.trainerCost).toBeCloseTo(195);
+    expect(e.margin).toBeCloseTo(780);
+    expect(e.perSession).toBeCloseTo(112.5); // 450 / 4 sessions per bill
   });
-  it('blends by mix', () => {
+  it('reads legacy per-month sessions', () => {
+    const e = tierEconomics({ id: 'x', name: '', sessionsPerMonth: 8, groupSize: 1, price: 0, trainerPayPerSession: 0, mixPct: 0, notes: '' } as never);
+    expect(e.sessionsPerMonth).toBeCloseTo(8);
+  });
+  it('blends by mix (monthly)', () => {
     const b = blendedMember({ ...simpleMembership, tiers: [
-      { ...simpleMembership.tiers[0], price: 100, mixPct: 50 },
-      { ...simpleMembership.tiers[0], id: 'b', price: 300, mixPct: 50 },
+      { ...simpleMembership.tiers[0], price: 120, mixPct: 50 },
+      { ...simpleMembership.tiers[0], id: 'b', price: 360, mixPct: 50 },
     ] });
-    expect(b.price).toBe(200);
+    expect(b.price).toBeCloseTo(520);
   });
-  it('capacity = trainer hours / sessions per member', () => {
-    // 1 trainer × 30 h × 52/12 = 130 sessions; 4 per member → 32 members
-    expect(capacity(simpleMembership).maxMembers).toBe(32);
+  it('capacity uses session length', () => {
+    // 26 h → 26 one-hour slots × 52/12 = 112.7 sessions; 13 per member → 8
+    expect(capacity(simpleMembership).maxMembers).toBe(8);
+    // 45 min → 34.7 slots × 52/12 = 150.2 sessions → 11 members
+    expect(capacity({ ...simpleMembership, sessionMinutes: 45 }).maxMembers).toBe(11);
   });
 });
 
 describe('projection', () => {
   const p: ProjectionsData = {
     ...DEFAULT_PROJECTIONS,
-    expenses: [{ id: 'r', name: 'Rent', monthly: 1000 }],
-    preOpenMonths: 0, presaleMarketing: 0, startingCash: 10000, processingPct: 0, months: 3,
+    expenses: [{ id: 'r', name: 'Rent', monthly: 1300 }],
+    preOpenMonths: 0, securityMonths: 0, upfrontMonths: 0, presaleMarketing: 0, startingCash: 10000, processingPct: 0, months: 3,
   };
   it('matches a hand-worked case', () => {
-    // 5 presale + 0 new, no churn: revenue 5×400 = 2000, trainers 5×200 = 1000, rent 1000 → net 0
+    // 5 members: revenue 5×520 = 2600, trainers 5×260 = 1300, rent 1300 → net 0
     const r = project(p, { presaleMembers: 5, newPerMonth: 0, churnPct: 0 }, simpleMembership, 4000);
     expect(r.openingCash).toBe(6000);
     expect(r.rows[0].members).toBe(5);
-    expect(r.rows[0].net).toBe(0);
+    expect(r.rows[0].net).toBeCloseTo(0);
     expect(r.breakEvenMonth).toBe(1);
-    expect(r.rows[2].cash).toBe(6000);
+    expect(r.rows[2].cash).toBeCloseTo(6000);
   });
   it('break-even comes later with fewer members', () => {
-    // 2 members month 1, +2 each month: net = members*200 - 1000 → >= 0 at 5+ members (month 3: 6)
+    // net = members×260 − 1300 → 2, 4, 6 members → break-even month 3
     const r = project(p, { presaleMembers: 0, newPerMonth: 2, churnPct: 0 }, simpleMembership, 0);
     expect(r.rows.map((x) => x.members)).toEqual([2, 4, 6]);
     expect(r.breakEvenMonth).toBe(3);
-    expect(r.lowestCash).toBe(10000 - 600 - 200);
+    expect(r.lowestCash).toBeCloseTo(10000 - 780 - 260);
   });
   it('caps members at trainer capacity', () => {
     const r = project({ ...p, months: 6 }, { presaleMembers: 30, newPerMonth: 10, churnPct: 0 }, simpleMembership, 0);
-    expect(Math.max(...r.rows.map((x) => x.members))).toBe(32);
+    expect(Math.max(...r.rows.map((x) => x.members))).toBe(8);
+  });
+  it('takes the lease deposit (security + up front) before opening', () => {
+    const r = project({ ...p, securityMonths: 3, upfrontMonths: 1 }, { presaleMembers: 5, newPerMonth: 0, churnPct: 0 }, simpleMembership, 4000);
+    expect(r.leaseDeposit).toBe(5200);
+    expect(r.openingCash).toBe(800);
+    expect(r.rows[0].fixed).toBe(1300); // first month's rent is paid in month 1
+  });
+});
+
+describe('equipment and build-out from the floor plan', () => {
+  const fp = DEFAULT_FLOORPLAN;
+  it('counts the shared locker plan once per locker room', () => {
+    const c = placedCounts(fp);
+    expect(c.get('lockers:shower')).toBe(2);
+    expect(c.get('main:treadmill')).toBe(2);
+  });
+  it('a locker room with its own plan is counted from it', () => {
+    const own: FloorplanData = { zones: { ...fp.zones, 'room:lm': { activeId: 'x', chosenId: null, layouts: [{ id: 'x', name: 'x', notes: '', items: [
+      { id: 'a', type: 'shower', x: 0, y: 0, w: 3, h: 3, label: 'Shower' }, { id: 'b', type: 'shower', x: 5, y: 0, w: 3, h: 3, label: 'Shower' }] }] } } };
+    expect(placedCounts(own).get('lockers:shower')).toBe(3); // 2 in Men's own plan + 1 from shared plan for Women's
+  });
+  it('custom equipment shows in the library and is priced', () => {
+    const catalog = [...DEFAULT_EQUIPMENT.catalog, { ...DEFAULT_EQUIPMENT.catalog[0], id: 'main:custom-1', type: 'custom-1', label: 'Reformer', unitCost: 5000, custom: true }];
+    expect(libraryFor('main', catalog).some((d) => d.label === 'Reformer')).toBe(true);
+    const counts = new Map([['main:custom-1', 2]]);
+    expect(equipmentTotal({ ...DEFAULT_EQUIPMENT, catalog, lines: [], taxShippingPct: 0 }, counts).total).toBe(10000);
+  });
+  it('calculates flooring, mirrors and circuits from the default layout', () => {
+    const items = fp.zones.main.layouts[0].items;
+    const a = autoBuildout(DEFAULT_BUILDOUT, items, LIBRARY.main, SPACE.width, SPACE.depth);
+    const q = Object.fromEntries(a.map((l) => [l.key, l.qty]));
+    // rooms 612 sq ft, turf 240, rubber 2,232 − 612 − 240 = 1,380 (+10% waste)
+    expect(q.rubber).toBe(1518);
+    expect(q.turf).toBe(264);
+    expect(q.roomFloor).toBe(673);
+    expect(q.mirror).toBe(270); // 45 ft × 6 ft
+    expect(q.circuit).toBe(2);
+    expect(a.find((l) => l.key === 'mirror')!.expected).toBe(270 * 20);
   });
 });
 

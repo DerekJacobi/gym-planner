@@ -1,52 +1,137 @@
 // Pure math used by several pages. Covered by calc.test.ts.
-import type { BuildoutData, EquipmentData, MembershipData, ProjectionsData, Scenario, Tier, PlanItem, LibraryItem } from '../data/seeds';
+import { LIBRARY, type BuildoutData, type BuildoutRates, type CatalogItem, type EquipmentData, type FloorplanData, type MembershipData, type ProjectionsData, type Scenario, type Tier, type PlanItem, type LibraryItem, type ZoneId, type ZoneState } from '../data/seeds';
 
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + (Number(b) || 0), 0);
 export const money = (n: number) =>
   (n < 0 ? '-' : '') + '$' + Math.round(Math.abs(n)).toLocaleString('en-US');
 
 // ------------------------------------------------------------ membership
+// Billing is bi-weekly: a tier's price is charged 26 times a year.
+export const WEEKS_PER_MONTH = 52 / 12;
+export const BILLS_PER_MONTH = 26 / 12;
+
+export const sessionsPerWeek = (t: Tier) => t.sessionsPerWeek ?? (t.sessionsPerMonth ?? 0) / WEEKS_PER_MONTH;
+
 export function tierEconomics(t: Tier) {
-  const trainerSessions = t.sessionsPerMonth / Math.max(1, t.groupSize); // trainer-hours this member uses
-  const trainerCost = trainerSessions * t.trainerPayPerSession;
-  const margin = t.price - trainerCost;
-  return { trainerSessions, trainerCost, margin, marginPct: t.price ? margin / t.price : 0, perSession: t.sessionsPerMonth ? t.price / t.sessionsPerMonth : 0 };
+  const perWeek = sessionsPerWeek(t);
+  const sessionsPerMonth = perWeek * WEEKS_PER_MONTH;
+  const monthlyPrice = t.price * BILLS_PER_MONTH;
+  const trainerSessions = sessionsPerMonth / Math.max(1, t.groupSize); // trainer slots this member uses per month
+  const trainerCost = trainerSessions * t.trainerPayPerSession; // per month
+  const margin = monthlyPrice - trainerCost;
+  return {
+    sessionsPerMonth, monthlyPrice, trainerSessions, trainerCost, margin,
+    marginPct: monthlyPrice ? margin / monthlyPrice : 0,
+    perSession: perWeek ? t.price / (perWeek * 2) : 0, // price per session within one bi-weekly bill
+    trainerCostPerBill: (perWeek * 2 / Math.max(1, t.groupSize)) * t.trainerPayPerSession,
+  };
 }
 
-/** Weighted averages across the tier mix (mixPct normalized to 100%). */
+/** Weighted monthly averages across the tier mix (mixPct normalized to 100%). */
 export function blendedMember(m: MembershipData) {
   const total = sum(m.tiers.map((t) => t.mixPct)) || 1;
   let price = 0, trainerCost = 0, trainerSessions = 0;
   for (const t of m.tiers) {
     const w = t.mixPct / total;
     const e = tierEconomics(t);
-    price += w * t.price;
+    price += w * e.monthlyPrice;
     trainerCost += w * e.trainerCost;
     trainerSessions += w * e.trainerSessions;
   }
   return { price, trainerCost, trainerSessions };
 }
 
-export const WEEKS_PER_MONTH = 52 / 12;
-
 export function capacity(m: MembershipData) {
-  const sessionsPerMonth = m.trainers * m.hoursPerTrainerWeek * WEEKS_PER_MONTH * (m.utilizationPct / 100);
+  const minutes = m.sessionMinutes || 60;
+  const slotsPerTrainerWeek = m.hoursPerTrainerWeek * (60 / minutes);
+  const sessionsPerMonth = m.trainers * slotsPerTrainerWeek * WEEKS_PER_MONTH * (m.utilizationPct / 100);
   const b = blendedMember(m);
   const maxMembers = b.trainerSessions > 0 ? Math.floor(sessionsPerMonth / b.trainerSessions) : 0;
-  return { sessionsPerMonth, maxMembers, revenueAtCapacity: maxMembers * b.price };
+  return { slotsPerTrainerWeek, sessionsPerMonth, maxMembers, revenueAtCapacity: maxMembers * b.price };
+}
+
+// ------------------------------------------------------------ floor plan → equipment counts
+/** Which library a zone key uses: per-locker-room zones ('room:<id>') use the lockers library. */
+export const libZone = (key: string): ZoneId => (key.startsWith('room:') ? 'lockers' : (key as ZoneId));
+
+export const pickLayout = (z: ZoneState | undefined, id?: string | null) =>
+  z ? z.layouts.find((l) => l.id === (id ?? z.chosenId ?? z.activeId)) ?? z.layouts[0] : undefined;
+
+/** The locker-room blocks in the main plan (chosen layout, else the one being edited). */
+export const lockerRooms = (fp: FloorplanData) =>
+  (pickLayout(fp.zones.main)?.items ?? []).filter((i) => i.type === 'lockers-zone');
+
+/** Library for a zone, with catalog edits (size, cost, label) and custom equipment applied. */
+export function libraryFor(zoneKey: string, catalog: CatalogItem[]): LibraryItem[] {
+  const zone = libZone(zoneKey);
+  const cat = catalog.filter((c) => c.zone === zone);
+  const base = LIBRARY[zone].map((b) => {
+    const c = cat.find((x) => x.type === b.type);
+    return c ? { ...b, label: c.label, w: c.w, h: c.h, clearance: c.clearance, useHeight: c.useHeight, cost: c.unitCost, category: c.category, color: c.color } : b;
+  });
+  const custom: LibraryItem[] = cat.filter((c) => !LIBRARY[zone].some((b) => b.type === c.type)).map((c) => ({
+    type: c.type, label: c.label, w: c.w, h: c.h, kind: zone === 'main' ? 'equipment' : 'furniture',
+    clearance: c.clearance, useHeight: c.useHeight, cost: c.unitCost, category: c.category, color: c.color,
+  }));
+  return [...base, ...custom];
+}
+
+/** How many of each catalog item (by key) are placed in the chosen/current layouts. */
+export function placedCounts(fp: FloorplanData): Map<string, number> {
+  const counts = new Map<string, number>();
+  const add = (zone: ZoneId, items: PlanItem[], mult = 1) => {
+    for (const i of items) counts.set(`${zone}:${i.type}`, (counts.get(`${zone}:${i.type}`) ?? 0) + mult);
+  };
+  add('main', pickLayout(fp.zones.main)?.items ?? []);
+  add('frontdesk', pickLayout(fp.zones.frontdesk)?.items ?? []);
+  add('office', pickLayout(fp.zones.office)?.items ?? []);
+  const rooms = lockerRooms(fp);
+  const perRoom = rooms.filter((r) => fp.zones['room:' + r.id]);
+  for (const r of perRoom) add('lockers', pickLayout(fp.zones['room:' + r.id])?.items ?? []);
+  const shared = rooms.length - perRoom.length; // rooms without their own plan use the shared Lockers plan
+  if (shared > 0) add('lockers', pickLayout(fp.zones.lockers)?.items ?? [], shared);
+  return counts;
 }
 
 // ------------------------------------------------------------ costs
-export function equipmentTotal(e: EquipmentData) {
-  const sub = sum(e.lines.map((l) => l.qty * l.unitCost));
-  return { subtotal: sub, total: sub * (1 + e.taxShippingPct / 100) };
+export function equipmentTotal(e: EquipmentData, counts: Map<string, number>) {
+  const catalog = sum(e.catalog.map((c) => ((counts.get(c.id) ?? 0) + (c.extraQty || 0)) * c.unitCost));
+  const other = sum(e.lines.map((l) => l.qty * l.unitCost));
+  const sub = catalog + other;
+  return { catalog, other, subtotal: sub, total: sub * (1 + e.taxShippingPct / 100) };
 }
 
-export function buildoutTotals(b: BuildoutData) {
+export type AutoLine = { key: keyof BuildoutRates; item: string; qty: number; unit: string; low: number; expected: number; high: number };
+
+/** Build-out lines calculated from the main floor plan: flooring, turf, mirrors, treadmill circuits. */
+export function autoBuildout(b: BuildoutData, items: PlanItem[], lib: LibraryItem[], W: number, H: number): AutoLine[] {
+  const kind = (i: PlanItem) => lib.find((d) => d.type === i.type)?.kind;
+  const area = (xs: PlanItem[]) => sum(xs.map((i) => i.w * i.h));
+  const waste = 1 + (b.wastePct ?? 0) / 100;
+  const rooms = area(items.filter((i) => kind(i) === 'room'));
+  const turf = area(items.filter((i) => i.type === 'turf'));
+  const rubber = Math.max(0, W * H - rooms - turf);
+  const mirrorFt = sum(items.filter((i) => kind(i) === 'mirror').map((i) => Math.max(i.w, i.h)));
+  const treadmills = items.filter((i) => i.type === 'treadmill').length;
+  const line = (key: keyof BuildoutRates, item: string, qty: number, unit: string): AutoLine => {
+    const r = b.rates[key];
+    return { key, item, qty, unit, low: qty * r.low, expected: qty * r.expected, high: qty * r.high };
+  };
+  return [
+    line('rubber', `Rubber flooring, training floor (+${b.wastePct}% waste)`, Math.round(rubber * waste), 'sq ft'),
+    line('turf', `Turf (+${b.wastePct}% waste)`, Math.round(turf * waste), 'sq ft'),
+    line('roomFloor', `Room flooring: office, desk, locker rooms (+${b.wastePct}% waste)`, Math.round(rooms * waste), 'sq ft'),
+    line('mirror', `Mirrors: ${Math.round(mirrorFt)} ft of wall × ${b.mirrorHeight} ft tall`, Math.round(mirrorFt * b.mirrorHeight), 'sq ft'),
+    line('circuit', 'Dedicated 20A circuits for treadmills', treadmills, 'each'),
+  ];
+}
+
+export function buildoutTotals(b: BuildoutData, auto: AutoLine[] = []) {
   const k = 1 + b.contingencyPct / 100;
-  const low = sum(b.lines.map((l) => l.low));
-  const expected = sum(b.lines.map((l) => l.expected));
-  const high = sum(b.lines.map((l) => l.high));
+  const all = [...b.lines, ...auto];
+  const low = sum(all.map((l) => l.low));
+  const expected = sum(all.map((l) => l.expected));
+  const high = sum(all.map((l) => l.high));
   return { low, expected, high, lowC: low * k, expectedC: expected * k, highC: high * k };
 }
 
@@ -61,6 +146,7 @@ export type ProjectionResult = {
   startupCost: number;
   preOpenCost: number;
   presaleDeposits: number;
+  leaseDeposit: number;
   openingCash: number;
   breakEvenMonth: number | null; // first month (1-based) with net >= 0
   lowestCash: number;
@@ -85,9 +171,12 @@ export function project(
   const rent = sum(p.expenses.filter((e) => /rent|cam/i.test(e.name)).map((e) => e.monthly));
 
   const presale = Math.min(s.presaleMembers, cap);
+  const baseRent = sum(p.expenses.filter((e) => /\brent\b/i.test(e.name)).map((e) => e.monthly));
   const presaleDeposits = presale * m.enrollmentFee;
   const preOpenCost = rent * p.preOpenMonths + p.presaleMarketing;
-  const openingCash = p.startingCash - startupCost - preOpenCost + presaleDeposits;
+  // Paid at lease signing: security deposit + rent paid up front (rent then starts in month 1).
+  const leaseDeposit = baseRent * ((p.securityMonths ?? 0) + (p.upfrontMonths ?? 0));
+  const openingCash = p.startingCash - startupCost - preOpenCost - leaseDeposit + presaleDeposits;
 
   const rows: MonthRow[] = [];
   let members = 0;
@@ -117,7 +206,7 @@ export function project(
     rows.push({ index: i + 1, label: monthLabel(p.openingDate, i), members, newMembers, churned, revenue, trainerCost, processing, fixed, net, cash });
   }
 
-  return { rows, startupCost, preOpenCost, presaleDeposits, openingCash, breakEvenMonth: breakEven, lowestCash: lowest, capacityMembers: cap === Infinity ? 0 : cap };
+  return { rows, startupCost, preOpenCost, presaleDeposits, leaseDeposit, openingCash, breakEvenMonth: breakEven, lowestCash: lowest, capacityMembers: cap === Infinity ? 0 : cap };
 }
 
 // ------------------------------------------------------------ floor plan checks
@@ -142,7 +231,7 @@ export function exitClearZone(door: Box, W: number, H: number): Box {
 export function checkLayout(items: PlanItem[], lib: LibraryItem[], W: number, H: number, ceiling: number): Warning[] {
   const out: Warning[] = [];
   const def = (t: string) => lib.find((l) => l.type === t);
-  const solid = items.filter((i) => def(i.type)?.kind !== 'exit');
+  const solid = items.filter((i) => !['exit', 'mirror'].includes(def(i.type)?.kind ?? ''));
   const things = items.filter((i) => ['equipment', 'furniture'].includes(def(i.type)?.kind ?? ''));
   const exits = items.filter((i) => def(i.type)?.kind === 'exit');
 

@@ -2,15 +2,15 @@ import { Link } from 'react-router-dom';
 import { useDecisions } from '../components/DecisionPanel';
 import { useSectionValue } from '../lib/useSection';
 import { useProjection } from './Projections';
-import { DEFAULT_BUILDOUT, DEFAULT_EQUIPMENT, DEFAULT_FLOORPLAN, DEFAULT_PERMITS, DEFAULT_VENDORS, DEFAULT_COLORS, SECTION_NAMES, SPACE } from '../data/seeds';
-import { buildoutTotals, capacity, equipmentTotal } from '../lib/calc';
+import { DEFAULT_FLOORPLAN, DEFAULT_PERMITS, DEFAULT_VENDORS, DEFAULT_COLORS, SECTION_NAMES, SPACE } from '../data/seeds';
+import { capacity } from '../lib/calc';
+import { useStartup } from '../lib/useStartup';
 import { $, Kpi, PageHead } from '../components/ui';
 
 export default function Dashboard() {
   const { list } = useDecisions();
   const { m, result: r, p } = useProjection();
-  const e = useSectionValue('equipment', DEFAULT_EQUIPMENT);
-  const b = useSectionValue('buildout', DEFAULT_BUILDOUT);
+  const costs = useStartup();
   const fp = useSectionValue('floorplan', DEFAULT_FLOORPLAN);
   const permits = useSectionValue('permits', DEFAULT_PERMITS);
   const vendors = useSectionValue('vendors', DEFAULT_VENDORS);
@@ -37,8 +37,8 @@ export default function Dashboard() {
     <>
       <PageHead title={`${colors.gymName || 'Gym'}: opening plan`} sub={`${SPACE.width}′ wide × ${SPACE.depth}′ deep · ${(SPACE.width * SPACE.depth).toLocaleString()} sq ft · ${SPACE.ceiling}′ ceilings · Northport, NY · personal-training gym`} />
       <div className="kpis">
-        <Kpi label="Equipment" value={$(equipmentTotal(e).total)} />
-        <Kpi label="Build-out (expected)" value={$(buildoutTotals(b).expectedC)} />
+        <Kpi label="Equipment" value={$(costs.equipment.total)} />
+        <Kpi label="Build-out (expected)" value={$(costs.buildout.expectedC)} />
         <Kpi label={`Break-even (${p.active})`} value={r.breakEvenMonth ? `Month ${r.breakEvenMonth}` : '—'} sub={r.breakEvenMonth ? r.rows[r.breakEvenMonth - 1].label : 'not within 24 months'} />
         <Kpi label="Lowest cash point" value={<span style={{ color: r.lowestCash < 0 ? 'var(--err)' : undefined }}>{$(r.lowestCash)}</span>} />
         <Kpi label="Member capacity" value={capacity(m).maxMembers} sub={`${m.trainers} trainers`} />

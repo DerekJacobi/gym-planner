@@ -40,14 +40,16 @@ export type Col<T> = {
   label: string;
   type?: 'text' | 'number' | 'money' | 'select' | 'checkbox' | 'url' | 'date' | 'textarea';
   options?: string[];
+  optionLabels?: Record<string, string>;
   width?: number | string;
+  readOnly?: (row: T) => boolean;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 /** Spreadsheet-like table where every cell is editable. */
-export function EditableTable<T extends { id: string }>({ rows, cols, onChange, newRow, extra, footer, addLabel = '+ Add row' }: {
-  rows: T[]; cols: Col<T>[]; onChange: (rows: T[]) => void; newRow: () => T;
+export function EditableTable<T extends { id: string }>({ rows, cols, onChange, newRow, extra, footer, addLabel = '+ Add row', canDelete }: {
+  rows: T[]; cols: Col<T>[]; onChange: (rows: T[]) => void; newRow: () => T; canDelete?: (row: T) => boolean;
   extra?: { label: string; render: (r: T) => React.ReactNode; num?: boolean }[]; footer?: React.ReactNode; addLabel?: string;
 }) {
   const set = (id: string, k: keyof T, v: unknown) => onChange(rows.map((r) => (r.id === id ? { ...r, [k]: v } : r)));
@@ -67,10 +69,11 @@ export function EditableTable<T extends { id: string }>({ rows, cols, onChange, 
               {cols.map((c) => {
                 const v = r[c.key] as unknown;
                 const t = c.type ?? 'text';
+                if (c.readOnly?.(r)) return <td key={c.key} className={t === 'number' || t === 'money' ? 'num' : ''} style={{ padding: '8px 6px' }}>{t === 'money' ? money(Number(v) || 0) : String(v ?? '')}</td>;
                 return (
                   <td key={c.key} className={t === 'number' || t === 'money' ? 'num' : ''}>
                     {t === 'select' ? (
-                      <select value={String(v ?? '')} onChange={(e) => set(r.id, c.key, e.target.value)}>{c.options!.map((o) => <option key={o}>{o}</option>)}</select>
+                      <select value={String(v ?? '')} onChange={(e) => set(r.id, c.key, e.target.value)}>{c.options!.map((o) => <option key={o} value={o}>{c.optionLabels?.[o] ?? o}</option>)}</select>
                     ) : t === 'checkbox' ? (
                       <input type="checkbox" checked={!!v} onChange={(e) => set(r.id, c.key, e.target.checked)} />
                     ) : t === 'number' || t === 'money' ? (
@@ -87,7 +90,7 @@ export function EditableTable<T extends { id: string }>({ rows, cols, onChange, 
                 );
               })}
               {extra?.map((e) => <td key={e.label} className={e.num ? 'num' : ''} style={{ padding: '8px 6px' }}>{e.render(r)}</td>)}
-              <td><button className="ghost" title="Delete row" onClick={() => confirm('Delete this row?') && onChange(rows.filter((x) => x.id !== r.id))}>✕</button></td>
+              <td>{(canDelete ? canDelete(r) : true) && <button className="ghost" title="Delete row" onClick={() => confirm('Delete this row?') && onChange(rows.filter((x) => x.id !== r.id))}>✕</button>}</td>
             </tr>
           ))}
         </tbody>

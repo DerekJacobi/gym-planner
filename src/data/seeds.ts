@@ -5,7 +5,7 @@ export const SPACE = { width: 36, depth: 62, ceiling: 10 }; // feet: width = ent
 
 // ---------------------------------------------------------------- floor plan
 export type ZoneId = 'main' | 'frontdesk' | 'office' | 'lockers';
-export type ItemKind = 'equipment' | 'room' | 'exit' | 'furniture';
+export type ItemKind = 'equipment' | 'room' | 'exit' | 'furniture' | 'mirror';
 
 export type LibraryItem = {
   type: string;
@@ -34,7 +34,7 @@ export const LIBRARY: Record<ZoneId, LibraryItem[]> = {
     { type: 'storage-rack', label: 'KB / plate storage', w: 5, h: 2, kind: 'equipment', clearance: 2, cost: 600, category: 'Free weights', color: '#a16207' },
     { type: 'platform', label: 'Lifting platform', w: 8, h: 8, kind: 'equipment', clearance: 2, useHeight: 9.5, cost: 900, category: 'Strength', color: '#92400e' },
     { type: 'pt-station', label: 'PT floor station (mats)', w: 8, h: 8, kind: 'equipment', clearance: 1, cost: 500, category: 'Functional', color: '#0f766e' },
-    { type: 'turf', label: 'Turf lane (sled)', w: 6, h: 30, kind: 'equipment', clearance: 1, cost: 2000, category: 'Functional', color: '#15803d' },
+    { type: 'turf', label: 'Turf lane (sled)', w: 6, h: 30, kind: 'equipment', clearance: 1, cost: 0, category: 'Functional', color: '#15803d', note: 'Priced per sq ft in Build-out' },
     { type: 'treadmill', label: 'Treadmill', w: 3, h: 7, kind: 'equipment', clearance: 2, cost: 4500, category: 'Cardio', color: '#1d4ed8', note: 'Manufacturers want ~6.5 ft clear behind the deck' },
     { type: 'bike', label: 'Bike / air bike', w: 2, h: 4, kind: 'equipment', clearance: 1.5, cost: 1000, category: 'Cardio', color: '#2563eb' },
     { type: 'rower', label: 'Rower', w: 2, h: 8, kind: 'equipment', clearance: 1.5, cost: 1100, category: 'Cardio', color: '#3b82f6' },
@@ -48,6 +48,7 @@ export const LIBRARY: Record<ZoneId, LibraryItem[]> = {
     { type: 'storage', label: 'Storage', w: 6, h: 5, kind: 'room', color: '#94a3b8' },
     { type: 'janitor', label: 'Janitor closet', w: 4, h: 4, kind: 'room', color: '#cbd5e1' },
     { type: 'exit', label: 'Exit door', w: 3, h: 0.5, kind: 'exit', color: '#dc2626' },
+    { type: 'mirror', label: 'Mirror wall', w: 0.25, h: 10, kind: 'mirror', color: '#60a5fa', note: 'Place against a wall; length is priced in Build-out' },
   ],
   frontdesk: [
     { type: 'desk-l', label: 'L-shaped desk', w: 8, h: 6, kind: 'furniture', clearance: 3, cost: 2500, category: 'Front desk', color: '#b45309' },
@@ -91,7 +92,8 @@ export const ZONE_LINK: Record<Exclude<ZoneId, 'main'>, { type: string; label: s
 export type PlanItem = { id: string; type: string; x: number; y: number; w: number; h: number; label: string };
 export type Layout = { id: string; name: string; items: PlanItem[]; notes: string };
 export type ZoneState = { layouts: Layout[]; activeId: string; chosenId: string | null };
-export type FloorplanData = { zones: Record<ZoneId, ZoneState> };
+/** zones: main/frontdesk/office/lockers, plus one 'room:<itemId>' zone per locker room in the main plan. */
+export type FloorplanData = { zones: Record<string, ZoneState> };
 
 const L = (id: string, name: string, items: PlanItem[], notes = ''): Layout => ({ id, name, items, notes });
 const it = (id: string, type: string, x: number, y: number, zone: ZoneId = 'main'): PlanItem => {
@@ -115,8 +117,9 @@ export const DEFAULT_FLOORPLAN: FloorplanData = {
           sized(it('st', 'storage', 0, 10), 8, 4), it('jc', 'janitor', 8, 8),
           // Center turf lane from the entry toward the locker rooms
           sized(it('tf', 'turf', 14, 18), 8, 30),
-          // Left wall: racks on platforms
-          it('r1', 'rack-platform', 0.5, 18), it('r2', 'rack-platform', 0.5, 29), it('r3', 'rack-platform', 0.5, 40),
+          // Left wall: mirrors, racks on platforms set 2 ft off the wall
+          it('r1', 'rack-platform', 2.5, 18), it('r2', 'rack-platform', 2.5, 29), it('r3', 'rack-platform', 2.5, 40),
+          sized(it('mr', 'mirror', 0, 17), 0.25, 45),
           // Front left: dumbbells + benches by the entry
           sized(it('db', 'dumbbell-rack', 0.5, 51), 2.5, 8), it('b1', 'adj-bench', 6, 52), it('b2', 'adj-bench', 10, 52),
           // Right side: cardio next to the turf, cable + machines on the wall
@@ -173,7 +176,8 @@ export const DEFAULT_PERMITS: PermitsData = {
 };
 
 // ---------------------------------------------------------------- membership
-export type Tier = { id: string; name: string; sessionsPerMonth: number; groupSize: number; price: number; trainerPayPerSession: number; mixPct: number; notes: string };
+/** price is per bi-weekly bill (26 bills a year). sessionsPerMonth is legacy (pre bi-weekly data). */
+export type Tier = { id: string; name: string; sessionsPerWeek: number; groupSize: number; price: number; trainerPayPerSession: number; mixPct: number; notes: string; sessionsPerMonth?: number };
 export type MembershipData = {
   tiers: Tier[];
   enrollmentFee: number;
@@ -184,15 +188,16 @@ export type MembershipData = {
   trainers: number;
   hoursPerTrainerWeek: number;
   utilizationPct: number;
+  sessionMinutes: number;
 };
 
 export const DEFAULT_MEMBERSHIP: MembershipData = {
   tiers: [
-    { id: 't1', name: 'Essentials: PT 1×/wk + gym access', sessionsPerMonth: 4, groupSize: 1, price: 399, trainerPayPerSession: 40, mixPct: 30, notes: '' },
-    { id: 't2', name: 'Core: PT 2×/wk + gym access', sessionsPerMonth: 8, groupSize: 1, price: 719, trainerPayPerSession: 40, mixPct: 35, notes: 'Most popular target' },
-    { id: 't3', name: 'Elite: PT 3×/wk + gym access', sessionsPerMonth: 12, groupSize: 1, price: 999, trainerPayPerSession: 40, mixPct: 10, notes: '' },
-    { id: 't4', name: 'Partner: 2×/wk, 2 people (per person)', sessionsPerMonth: 8, groupSize: 2, price: 449, trainerPayPerSession: 45, mixPct: 15, notes: '' },
-    { id: 't5', name: 'Semi-private: 2×/wk, up to 4 (per person)', sessionsPerMonth: 8, groupSize: 4, price: 299, trainerPayPerSession: 50, mixPct: 10, notes: '' },
+    { id: 't1', name: 'Essentials: PT 1×/wk + gym access', sessionsPerWeek: 1, groupSize: 1, price: 184, trainerPayPerSession: 40, mixPct: 30, notes: '' },
+    { id: 't2', name: 'Core: PT 2×/wk + gym access', sessionsPerWeek: 2, groupSize: 1, price: 332, trainerPayPerSession: 40, mixPct: 35, notes: 'Most popular target' },
+    { id: 't3', name: 'Elite: PT 3×/wk + gym access', sessionsPerWeek: 3, groupSize: 1, price: 461, trainerPayPerSession: 40, mixPct: 10, notes: '' },
+    { id: 't4', name: 'Partner: 2×/wk, 2 people (per person)', sessionsPerWeek: 2, groupSize: 2, price: 207, trainerPayPerSession: 45, mixPct: 15, notes: '' },
+    { id: 't5', name: 'Semi-private: 2×/wk, up to 4 (per person)', sessionsPerWeek: 2, groupSize: 4, price: 138, trainerPayPerSession: 50, mixPct: 10, notes: '' },
   ],
   enrollmentFee: 99,
   foundingDiscountPct: 15,
@@ -202,18 +207,36 @@ export const DEFAULT_MEMBERSHIP: MembershipData = {
   trainers: 3,
   hoursPerTrainerWeek: 30,
   utilizationPct: 75,
+  sessionMinutes: 45,
 };
 
 // ---------------------------------------------------------------- equipment
 export type EquipStatus = 'researching' | 'quoted' | 'ordered' | 'delivered';
+/** Misc equipment that isn't placed on the floor plan (barbells, AED, sound system...). */
 export type EquipLine = { id: string; category: string; item: string; qty: number; unitCost: number; vendor: string; condition: 'new' | 'used'; leadTime: string; status: EquipStatus; link: string; sourceType?: string };
-export type EquipmentData = { lines: EquipLine[]; taxShippingPct: number };
+/** Equipment/furniture that can be placed on the floor plan. id = `${zone}:${type}`. */
+export type CatalogItem = {
+  id: string; type: string; zone: ZoneId; label: string; category: string;
+  w: number; h: number; clearance: number; useHeight?: number; color: string;
+  unitCost: number; extraQty: number; vendor: string; condition: 'new' | 'used'; status: EquipStatus; link: string;
+  custom?: boolean;
+};
+export type EquipmentData = { catalog: CatalogItem[]; lines: EquipLine[]; taxShippingPct: number };
+
+export const catalogFromLibrary = (): CatalogItem[] =>
+  (Object.entries(LIBRARY) as [ZoneId, LibraryItem[]][]).flatMap(([zone, items]) =>
+    items.filter((d) => d.kind === 'equipment' || d.kind === 'furniture').map((d) => ({
+      id: `${zone}:${d.type}`, type: d.type, zone, label: d.label, category: d.category ?? 'Other',
+      w: d.w, h: d.h, clearance: d.clearance ?? 0, useHeight: d.useHeight, color: d.color,
+      unitCost: d.cost ?? 0, extraQty: 0, vendor: '', condition: 'new' as const, status: 'researching' as const, link: '',
+    })));
+
 export const DEFAULT_EQUIPMENT: EquipmentData = {
   taxShippingPct: 12,
+  catalog: catalogFromLibrary(),
   lines: [
     { id: 'q1', category: 'Free weights', item: 'Barbells + bumper/iron plate sets', qty: 3, unitCost: 900, vendor: '', condition: 'new', leadTime: '', status: 'researching', link: '' },
     { id: 'q2', category: 'Free weights', item: 'Kettlebell set', qty: 1, unitCost: 1200, vendor: '', condition: 'new', leadTime: '', status: 'researching', link: '' },
-    { id: 'q3', category: 'Flooring', item: 'Rubber flooring (see Build-out)', qty: 0, unitCost: 0, vendor: '', condition: 'new', leadTime: '', status: 'researching', link: '' },
     { id: 'q4', category: 'Tech', item: 'Sound system', qty: 1, unitCost: 1500, vendor: '', condition: 'new', leadTime: '', status: 'researching', link: '' },
     { id: 'q5', category: 'Safety', item: 'AED + first aid', qty: 1, unitCost: 1600, vendor: '', condition: 'new', leadTime: '', status: 'researching', link: '' },
   ],
@@ -221,24 +244,33 @@ export const DEFAULT_EQUIPMENT: EquipmentData = {
 
 // ---------------------------------------------------------------- build-out
 export type BuildLine = { id: string; category: string; item: string; low: number; expected: number; high: number; hint: string; vendor: string; notes: string };
-export type BuildoutData = { lines: BuildLine[]; contingencyPct: number };
+export type Rate = { low: number; expected: number; high: number };
+export type BuildoutRates = { rubber: Rate; turf: Rate; roomFloor: Rate; mirror: Rate; circuit: Rate };
+export type BuildoutData = { lines: BuildLine[]; contingencyPct: number; rates: BuildoutRates; mirrorHeight: number; wastePct: number };
 const B = (id: string, category: string, item: string, hint: string): BuildLine => ({ id, category, item, low: 0, expected: 0, high: 0, hint, vendor: '', notes: '' });
+/** Manual lines replaced by calculated ones (removed from saved data). */
+export const RETIRED_BUILDOUT_LINES = ['b6', 'b7', 'b8', 'b13'];
 export const DEFAULT_BUILDOUT: BuildoutData = {
   contingencyPct: 15,
+  wastePct: 10,
+  mirrorHeight: 6,
+  rates: {
+    rubber: { low: 5, expected: 6, high: 7 }, // 3/8" rolled rubber, installed, per sq ft
+    turf: { low: 5, expected: 7, high: 9 },
+    roomFloor: { low: 5, expected: 8, high: 12 }, // LVP / tile in office, desk, locker rooms
+    mirror: { low: 15, expected: 20, high: 25 }, // safety-backed glass, installed, per sq ft
+    circuit: { low: 300, expected: 450, high: 600 }, // dedicated 20A circuit per treadmill
+  },
   lines: [
     B('b1', 'Design & fees', 'Architect / engineer drawings', 'often $3k–$12k for a ~2,200 sf fit-out'),
     B('b2', 'Design & fees', 'Permit & filing fees', 'varies by Village/Town; ask Building Dept'),
     B('b3', 'Construction', 'Demolition', 'depends on existing space'),
     B('b4', 'Construction', 'Framing & drywall (office, lockers, restroom)', 'priced by linear ft of wall'),
     B('b5', 'Construction', 'Paint', '2,232 sf + walls; $2–4/sf of wall'),
-    B('b6', 'Flooring', 'Rubber flooring 8 mm (gym floor)', '≈ $3–6/sf installed'),
-    B('b7', 'Flooring', 'Turf lane', '≈ $5–9/sf'),
-    B('b8', 'Flooring', 'Front desk / office / locker flooring (LVP/tile)', '≈ $5–12/sf installed'),
     B('b9', 'MEP', 'HVAC upgrades / ventilation', 'gyms need more cooling & fresh air'),
     B('b10', 'MEP', 'Electrical: dedicated circuits, outlets', 'treadmills ≈ 20A each'),
     B('b11', 'MEP', 'Lighting (LED)', ''),
     B('b12', 'MEP', 'Plumbing: restroom, sinks, showers', 'showers add a lot; decide early'),
-    B('b13', 'Finishes', 'Mirrors', '≈ $15–25/sf installed'),
     B('b14', 'Finishes', 'Front desk millwork', ''),
     B('b15', 'Tech & security', 'Wi-Fi, cameras, door access (key fob)', 'members-only access hours need fob/app entry'),
     B('b18', 'Finishes', 'Accent mural / large wall graphic', 'statue mural wall in the concept'),
@@ -255,7 +287,9 @@ export type Scenario = { presaleMembers: number; newPerMonth: number; churnPct: 
 export type ProjectionsData = {
   openingDate: string; // YYYY-MM
   presaleWeeks: number;
-  preOpenMonths: number; // months paying rent before opening (build-out)
+  preOpenMonths: number; // rent payments made before opening (build-out)
+  securityMonths: number; // security deposit, in months of rent, paid at signing
+  upfrontMonths: number; // extra months of rent paid up front at signing
   presaleMarketing: number;
   startingCash: number; // loans + investment
   processingPct: number;
@@ -267,7 +301,9 @@ export type ProjectionsData = {
 export const DEFAULT_PROJECTIONS: ProjectionsData = {
   openingDate: '2027-06',
   presaleWeeks: 8,
-  preOpenMonths: 3,
+  preOpenMonths: 0,
+  securityMonths: 3,
+  upfrontMonths: 1,
   presaleMarketing: 6000,
   startingCash: 250000,
   processingPct: 3,

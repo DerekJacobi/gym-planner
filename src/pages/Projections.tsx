@@ -1,7 +1,8 @@
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useSection, useSectionValue } from '../lib/useSection';
-import { DEFAULT_BUILDOUT, DEFAULT_EQUIPMENT, DEFAULT_MEMBERSHIP, DEFAULT_PROJECTIONS, type Expense, type ProjectionsData, type Scenario } from '../data/seeds';
-import { buildoutTotals, equipmentTotal, project, sum } from '../lib/calc';
+import { DEFAULT_MEMBERSHIP, DEFAULT_PROJECTIONS, type Expense, type ProjectionsData, type Scenario } from '../data/seeds';
+import { project, sum } from '../lib/calc';
+import { useStartup } from '../lib/useStartup';
 import { $, EditableTable, Field, Kpi, Num, PageHead, uid } from '../components/ui';
 import { DecisionPanel } from '../components/DecisionPanel';
 
@@ -13,22 +14,19 @@ const SC: (keyof ProjectionsData['scenarios'])[] = ['conservative', 'expected', 
 export function useProjection() {
   const p = useSectionValue('projections', DEFAULT_PROJECTIONS);
   const m = useSectionValue('membership', DEFAULT_MEMBERSHIP);
-  const e = useSectionValue('equipment', DEFAULT_EQUIPMENT);
-  const b = useSectionValue('buildout', DEFAULT_BUILDOUT);
-  const startup = equipmentTotal(e).total + buildoutTotals(b).expectedC;
+  const startup = useStartup().total;
   return { p, m, startup, result: project(p, p.scenarios[p.active], m, startup) };
 }
 
 export default function Projections() {
   const { value: p, update, state, meta } = useSection('projections', DEFAULT_PROJECTIONS);
   const m = useSectionValue('membership', DEFAULT_MEMBERSHIP);
-  const e = useSectionValue('equipment', DEFAULT_EQUIPMENT);
-  const b = useSectionValue('buildout', DEFAULT_BUILDOUT);
+  const costs = useStartup();
   const set = (patch: Partial<ProjectionsData>) => update({ ...p, ...patch });
   const setSc = (k: keyof ProjectionsData['scenarios'], patch: Partial<Scenario>) => set({ scenarios: { ...p.scenarios, [k]: { ...p.scenarios[k], ...patch } } });
 
-  const equip = equipmentTotal(e).total;
-  const build = buildoutTotals(b).expectedC;
+  const equip = costs.equipment.total;
+  const build = costs.buildout.expectedC;
   const startup = equip + build;
   const r = project(p, p.scenarios[p.active], m, startup);
   const all = Object.fromEntries(SC.map((k) => [k, project(p, p.scenarios[k], m, startup)]));
@@ -44,7 +42,7 @@ export default function Projections() {
 
       <div className="kpis">
         <Kpi label="Startup cost" value={$(startup)} sub={`equipment ${$(equip)} + build-out ${$(build)}`} />
-        <Kpi label="Cash on opening day" value={<span style={{ color: r.openingCash < 0 ? 'var(--err)' : undefined }}>{$(r.openingCash)}</span>} sub={`after pre-open costs ${$(r.preOpenCost)}, presale fees +${$(r.presaleDeposits)}`} />
+        <Kpi label="Cash on opening day" value={<span style={{ color: r.openingCash < 0 ? 'var(--err)' : undefined }}>{$(r.openingCash)}</span>} sub={`after lease deposit ${$(r.leaseDeposit)}, pre-open costs ${$(r.preOpenCost)}, presale fees +${$(r.presaleDeposits)}`} />
         <Kpi label="Break-even month" value={r.breakEvenMonth ? `Month ${r.breakEvenMonth}` : 'Not in 24 mo'} sub={r.breakEvenMonth ? r.rows[r.breakEvenMonth - 1].label : 'raise price/members or cut costs'} />
         <Kpi label="Lowest cash point" value={<span style={{ color: r.lowestCash < 0 ? 'var(--err)' : undefined }}>{$(r.lowestCash)}</span>} sub={r.lowestCash < 0 ? 'You’d run out of cash. Need more funding.' : 'cushion remaining'} />
         <Kpi label={`Members at month ${p.months}`} value={Math.round(r.rows.at(-1)?.members ?? 0)} sub={r.capacityMembers ? `trainer capacity ${r.capacityMembers}` : ''} />
@@ -86,7 +84,9 @@ export default function Projections() {
           <div className="fields">
             <Field label="Opening month"><input type="month" value={p.openingDate} onChange={(ev) => set({ openingDate: ev.target.value })} /></Field>
             <Field label="Presale length"><Num suffix="weeks" value={p.presaleWeeks} onChange={(n) => set({ presaleWeeks: n })} /></Field>
-            <Field label="Rent months before opening"><Num value={p.preOpenMonths} onChange={(n) => set({ preOpenMonths: n })} /></Field>
+            <Field label="Security deposit (months of rent)"><Num value={p.securityMonths} onChange={(n) => set({ securityMonths: n })} /></Field>
+            <Field label="Rent paid up front at signing (months)"><Num value={p.upfrontMonths} onChange={(n) => set({ upfrontMonths: n })} /></Field>
+            <Field label="Rent payments before opening"><Num suffix="months" value={p.preOpenMonths} onChange={(n) => set({ preOpenMonths: n })} /></Field>
             <Field label="Presale marketing"><Num prefix="$" value={p.presaleMarketing} onChange={(n) => set({ presaleMarketing: n })} /></Field>
             <Field label="Starting cash (loan + investment)"><Num prefix="$" value={p.startingCash} onChange={(n) => set({ startingCash: n })} /></Field>
             <Field label="Card processing"><Num suffix="%" step={0.1} value={p.processingPct} onChange={(n) => set({ processingPct: n })} /></Field>
