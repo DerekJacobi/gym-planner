@@ -80,3 +80,11 @@ begin
   begin alter publication supabase_realtime add table public.decisions; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.comments;  exception when duplicate_object then null; end;
 end $$;
+
+-- Table permissions for signed-in users (row-level security above still limits
+-- them to allowed_members). Newer Supabase projects don't grant these by default.
+-- Visitors who aren't signed in (anon) get nothing.
+grant usage on schema public to authenticated;
+grant select on public.allowed_members to authenticated;
+grant select, insert, update, delete on public.sections, public.decisions, public.comments to authenticated;
+grant execute on function public.is_member() to authenticated;
