@@ -247,7 +247,26 @@ export type BuildLine = { id: string; category: string; item: string; low: numbe
 export type Rate = { low: number; expected: number; high: number };
 export type BuildoutRates = { rubber: Rate; turf: Rate; roomFloor: Rate; mirror: Rate; circuit: Rate };
 export type BuildoutData = { lines: BuildLine[]; contingencyPct: number; rates: BuildoutRates; mirrorHeight: number; wastePct: number };
-const B = (id: string, category: string, item: string, hint: string): BuildLine => ({ id, category, item, low: 0, expected: 0, high: 0, hint, vendor: '', notes: '' });
+/** Starting estimates for Northport / Long Island, Dec 2026. Replace with contractor quotes. */
+export const BUILD_ESTIMATES: Record<string, { low: number; expected: number; high: number; notes: string }> = {
+  b1: { low: 4000, expected: 8000, high: 15000, notes: 'Sealed drawings for a ~2,200 sf fit-out incl. MEP' },
+  b2: { low: 1500, expected: 3500, high: 7000, notes: 'Usually a % of construction cost; confirm with Village/Town' },
+  b3: { low: 0, expected: 3000, high: 8000, notes: '$0 if the space is a clean white box' },
+  b4: { low: 10000, expected: 18000, high: 28000, notes: '~120 linear ft of 10 ft wall, metal stud + drywall, taped' },
+  b5: { low: 5000, expected: 8000, high: 12000, notes: '~4,400 sf of wall + black ceiling' },
+  b9: { low: 5000, expected: 15000, high: 35000, notes: 'Low: existing unit OK; high: new 5–7.5 ton rooftop unit' },
+  b10: { low: 4000, expected: 8000, high: 15000, notes: 'Outlets, desk/office, panel work (treadmill circuits are calculated above)' },
+  b11: { low: 6000, expected: 10000, high: 18000, notes: 'LED fixtures for 2,232 sf, ≈$3–8/sf installed' },
+  b12: { low: 15000, expected: 30000, high: 50000, notes: 'Restroom + 2 showers + sinks; trenching a slab drives the high end' },
+  b14: { low: 3000, expected: 6000, high: 12000, notes: 'Custom wood-front desk' },
+  b15: { low: 3000, expected: 6000, high: 10000, notes: 'Mesh Wi-Fi, 4–8 cameras, 1–2 fob/app doors' },
+  b18: { low: 1500, expected: 4000, high: 8000, notes: 'Printed wallcovering (low) vs painted mural (high)' },
+  b19: { low: 1500, expected: 3500, high: 7000, notes: 'Perimeter LED channel + drivers' },
+  b20: { low: 1500, expected: 3000, high: 6000, notes: 'Slat panels ~10×8 ft installed' },
+  b16: { low: 3000, expected: 7000, high: 12000, notes: 'Lit exterior sign + window/interior graphics' },
+  b17: { low: 1000, expected: 2000, high: 3500, notes: 'Exit/emergency combo units, extinguishers, signage' },
+};
+const B = (id: string, category: string, item: string, hint: string): BuildLine => ({ id, category, item, hint, vendor: '', ...(BUILD_ESTIMATES[id] ?? { low: 0, expected: 0, high: 0, notes: '' }) });
 /** Manual lines replaced by calculated ones (removed from saved data). */
 export const RETIRED_BUILDOUT_LINES = ['b6', 'b7', 'b8', 'b13'];
 export const DEFAULT_BUILDOUT: BuildoutData = {
@@ -333,19 +352,36 @@ export const DEFAULT_PROJECTIONS: ProjectionsData = {
 // ---------------------------------------------------------------- vendors
 export type VendorRow = { id: string; name: string; monthly: number; setup: number; features: string; pros: string; cons: string; link: string; chosen: boolean };
 export type VendorsData = { software: VendorRow[]; cleaning: VendorRow[]; maintenance: VendorRow[] };
-const V = (id: string, name: string, features = ''): VendorRow => ({ id, name, monthly: 0, setup: 0, features, pros: '', cons: '', link: '', chosen: false });
+type VP = Partial<VendorRow>;
+const V = (id: string, name: string, features = '', more: VP = {}): VendorRow => ({ id, name, monthly: 0, setup: 0, features, pros: '', cons: '', link: '', chosen: false, ...more });
+/** Prices researched Dec 2026 from vendor sites and review sites (Capterra, G2). Confirm with each vendor. */
+export const VENDOR_PRICES: Record<string, VP> = {
+  s1: { monthly: 159, link: 'https://www.pushpress.com/pricing', pros: 'Flat price, free tier to start, strong PT/appointment booking', cons: 'Workout app (Train) ≈ $79/mo extra; branded app ≈ $97/mo extra' },
+  s2: { monthly: 79, link: 'https://www.mindbodyonline.com/business/pricing', pros: 'Consumer marketplace for new leads', cons: '$79 is Starter; Accelerate/Ultimate are quote-only (≈$260–$700/mo)' },
+  s3: { monthly: 99, link: 'https://www.glofox.com/plans/', pros: 'Branded app included', cons: 'Quote-based; waivers/POS need higher tiers (≈$160–$250/mo)' },
+  s4: { monthly: 199, link: 'https://www.wellnessliving.com/pricing/', pros: 'Business plan: multiple staff, marketing tools', cons: 'Starter ($69) is 1 user; SMS and website cost extra' },
+  s5: { monthly: 249, link: 'https://zenplanner.com/pricing/', pros: 'Priced by active members; Studio $99 up to ~45 members', cons: 'At ~150 members expect the Engage tier (≈$249/mo); card readers extra' },
+  s6: { monthly: 275, link: 'https://www.trainerize.com/pricing/', pros: 'Studio Plus: programming, client app, multiple trainers', cons: '≈$248/mo if paid yearly; needs separate billing software' },
+  s7: { monthly: 165, link: 'https://truecoach.co/pricing/', pros: 'Simple programming for coaches', cons: 'Pro tier is 50 clients; priced by client count' },
+  c1: { monthly: 650, setup: 700, features: '3 visits/week, ~2.5 h each; floors, locker rooms, showers, restroom, trash', pros: 'Lowest cost', cons: 'Staff must wipe down and empty trash on off days', link: '' },
+  c2: { monthly: 1100, setup: 700, features: '5 visits/week (Mon–Fri), ~2.5 h each', pros: 'Showers and locker rooms cleaned every weekday', cons: '', link: '' },
+  c3: { monthly: 1500, setup: 700, features: '7 visits/week (daily), ~2.5 h each', pros: 'Matches daily shower use', cons: 'Highest cost', link: '' },
+  m1: { monthly: 175, features: 'Preventive maintenance: 3 treadmills ≈ $300–$800/yr each, plus bike, rower and strength inspection; 2–4 visits/yr', cons: 'Repairs outside the contract billed hourly' },
+  m2: { monthly: 60, features: 'Rooftop unit service, 2 visits/yr (spring/fall), filters', cons: 'Parts and emergency calls extra' },
+};
+const priced = (r: VendorRow): VendorRow => ({ ...r, ...VENDOR_PRICES[r.id] });
 export const DEFAULT_VENDORS: VendorsData = {
   software: [
-    V('s1', 'PushPress', 'Memberships, billing, check-in, app'),
-    V('s2', 'Mindbody', 'Scheduling, billing, marketplace'),
+    V('s1', 'PushPress (Pro)', 'Memberships, billing, check-in, app'),
+    V('s2', 'Mindbody (Starter)', 'Scheduling, billing, marketplace'),
     V('s3', 'Glofox', 'Branded app, billing, scheduling'),
-    V('s4', 'WellnessLiving', 'Scheduling, billing, marketing'),
+    V('s4', 'WellnessLiving (Business)', 'Scheduling, billing, marketing'),
     V('s5', 'Zen Planner', 'Memberships, billing, scheduling'),
-    V('s6', 'Trainerize', 'Workout programming & client app (pairs with billing software)'),
-    V('s7', 'TrueCoach', 'Workout programming for coaches'),
-  ],
-  cleaning: [V('c1', 'Quote 1'), V('c2', 'Quote 2'), V('c3', 'Quote 3')],
-  maintenance: [V('m1', 'Equipment service: quote 1'), V('m2', 'HVAC service contract: quote 1')],
+    V('s6', 'Trainerize (Studio Plus)', 'Workout programming & client app (pairs with billing software)'),
+    V('s7', 'TrueCoach (Pro)', 'Workout programming for coaches'),
+  ].map(priced),
+  cleaning: [V('c1', 'Cleaning estimate: 3×/week'), V('c2', 'Cleaning estimate: 5×/week'), V('c3', 'Cleaning estimate: daily')].map(priced),
+  maintenance: [V('m1', 'Equipment service contract (estimate)'), V('m2', 'HVAC service contract (estimate)')].map(priced),
 };
 
 // ---------------------------------------------------------------- colors

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { autoBuildout, blendedMember, capacity, checkLayout, equipmentTotal, gapBetween, libraryFor, placedCounts, project, tierEconomics } from './calc';
-import { DEFAULT_BUILDOUT, DEFAULT_EQUIPMENT, DEFAULT_FLOORPLAN, DEFAULT_MEMBERSHIP, DEFAULT_PROJECTIONS, LIBRARY, SPACE, ZONE_LINK, type FloorplanData, type MembershipData, type ProjectionsData } from '../data/seeds';
+import { vendorTotals, withVendorExpenses, autoBuildout, blendedMember, capacity, checkLayout, equipmentTotal, gapBetween, libraryFor, placedCounts, project, tierEconomics } from './calc';
+import { DEFAULT_BUILDOUT, DEFAULT_EQUIPMENT, DEFAULT_FLOORPLAN, DEFAULT_MEMBERSHIP, DEFAULT_PROJECTIONS, DEFAULT_VENDORS, LIBRARY, SPACE, ZONE_LINK, type FloorplanData, type MembershipData, type ProjectionsData } from '../data/seeds';
 
 // Billing is bi-weekly (26 bills/yr). 3 sessions/week = 13 a month; $240/bill = $520 a month.
 const simpleMembership: MembershipData = {
@@ -130,5 +130,17 @@ describe('floor plan checks', () => {
     expect(msgs).toMatch(/overlaps/);
     expect(msgs).toMatch(/blocks Exit/);
     expect(msgs).toMatch(/headroom/);
+  });
+});
+
+describe('vendors', () => {
+  it('software total adds every picked row and feeds projections', () => {
+    const v = { ...DEFAULT_VENDORS, software: DEFAULT_VENDORS.software.map((r) => ({ ...r, chosen: r.id === 's1' || r.id === 's6' })) };
+    const t = vendorTotals(v);
+    expect(t.software.monthly).toBe(159 + 275);
+    expect(t.software.names).toHaveLength(2);
+    const p = withVendorExpenses(DEFAULT_PROJECTIONS, v);
+    expect(p.expenses.find((e) => e.id === 'x5')!.monthly).toBe(434);
+    expect(p.expenses.find((e) => e.id === 'x6')!.monthly).toBe(DEFAULT_PROJECTIONS.expenses.find((e) => e.id === 'x6')!.monthly); // nothing picked → unchanged
   });
 });

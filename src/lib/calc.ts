@@ -1,5 +1,5 @@
 // Pure math used by several pages. Covered by calc.test.ts.
-import { LIBRARY, type BuildoutData, type BuildoutRates, type CatalogItem, type EquipmentData, type FloorplanData, type MembershipData, type ProjectionsData, type Scenario, type Tier, type PlanItem, type LibraryItem, type ZoneId, type ZoneState } from '../data/seeds';
+import { LIBRARY, type BuildoutData, type BuildoutRates, type CatalogItem, type EquipmentData, type FloorplanData, type MembershipData, type ProjectionsData, type Scenario, type VendorsData, type Tier, type PlanItem, type LibraryItem, type ZoneId, type ZoneState } from '../data/seeds';
 
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + (Number(b) || 0), 0);
 export const money = (n: number) =>
@@ -263,4 +263,24 @@ export function fmtFt(ft: number) {
   const whole = Math.floor(ft + 1e-6);
   const inches = Math.round((ft - whole) * 12);
   return inches === 0 ? `${whole} ft` : whole === 0 ? `${inches} in` : `${whole} ft ${inches} in`;
+}
+
+// ---------------------------------------------------------------- vendors
+export type VendorTotal = { monthly: number; setup: number; names: string[] };
+/** Totals of every picked row in each vendor category (e.g. billing software + a workout app). */
+export function vendorTotals(v: VendorsData): Record<keyof VendorsData, VendorTotal> {
+  const t = (rows: VendorsData[keyof VendorsData]): VendorTotal => {
+    const on = rows.filter((r) => r.chosen);
+    return { monthly: sum(on.map((r) => r.monthly)), setup: sum(on.map((r) => r.setup)), names: on.map((r) => r.name) };
+  };
+  return { software: t(v.software), cleaning: t(v.cleaning), maintenance: t(v.maintenance) };
+}
+/** Projection expense lines that follow the Vendors page when something is picked there. */
+export const VENDOR_EXPENSE: Record<string, keyof VendorsData> = { x5: 'software', x6: 'cleaning', x7: 'maintenance' };
+export function withVendorExpenses(p: ProjectionsData, v: VendorsData): ProjectionsData {
+  const tot = vendorTotals(v);
+  return { ...p, expenses: p.expenses.map((e) => {
+    const k = VENDOR_EXPENSE[e.id];
+    return k && tot[k].names.length ? { ...e, monthly: tot[k].monthly } : e;
+  }) };
 }

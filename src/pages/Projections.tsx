@@ -1,7 +1,8 @@
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useSection, useSectionValue } from '../lib/useSection';
-import { DEFAULT_MEMBERSHIP, DEFAULT_PROJECTIONS, type Expense, type ProjectionsData, type Scenario } from '../data/seeds';
-import { project, sum } from '../lib/calc';
+import { Link } from 'react-router-dom';
+import { DEFAULT_MEMBERSHIP, DEFAULT_PROJECTIONS, DEFAULT_VENDORS, type Expense, type ProjectionsData, type Scenario } from '../data/seeds';
+import { project, sum, vendorTotals, VENDOR_EXPENSE, withVendorExpenses } from '../lib/calc';
 import { useStartup } from '../lib/useStartup';
 import { $, EditableTable, Field, Kpi, Num, PageHead, uid } from '../components/ui';
 import { DecisionPanel } from '../components/DecisionPanel';
@@ -12,17 +13,22 @@ const SC: (keyof ProjectionsData['scenarios'])[] = ['conservative', 'expected', 
 
 /** Shared by Dashboard: compute the projection from all saved modules. */
 export function useProjection() {
-  const p = useSectionValue('projections', DEFAULT_PROJECTIONS);
+  const v = useSectionValue('vendors', DEFAULT_VENDORS);
+  const p = withVendorExpenses(useSectionValue('projections', DEFAULT_PROJECTIONS), v);
   const m = useSectionValue('membership', DEFAULT_MEMBERSHIP);
   const startup = useStartup().total;
   return { p, m, startup, result: project(p, p.scenarios[p.active], m, startup) };
 }
 
 export default function Projections() {
-  const { value: p, update, state, meta } = useSection('projections', DEFAULT_PROJECTIONS);
+  const { value: saved, update, state, meta } = useSection('projections', DEFAULT_PROJECTIONS);
+  const vendors = useSectionValue('vendors', DEFAULT_VENDORS);
+  const vt = vendorTotals(vendors);
+  const p = withVendorExpenses(saved, vendors);
+  const fromVendors = (e: Expense) => { const k = VENDOR_EXPENSE[e.id]; return !!k && vt[k].names.length > 0; };
   const m = useSectionValue('membership', DEFAULT_MEMBERSHIP);
   const costs = useStartup();
-  const set = (patch: Partial<ProjectionsData>) => update({ ...p, ...patch });
+  const set = (patch: Partial<ProjectionsData>) => update({ ...saved, ...patch });
   const setSc = (k: keyof ProjectionsData['scenarios'], patch: Partial<Scenario>) => set({ scenarios: { ...p.scenarios, [k]: { ...p.scenarios[k], ...patch } } });
 
   const equip = costs.equipment.total;
@@ -117,9 +123,10 @@ export default function Projections() {
             rows={p.expenses}
             onChange={(expenses) => set({ expenses })}
             newRow={() => ({ id: uid(), name: '', monthly: 0 })}
-            cols={[{ key: 'name', label: 'Expense' }, { key: 'monthly', label: 'Per month', type: 'money', width: 130 }]}
+            cols={[{ key: 'name', label: 'Expense' }, { key: 'monthly', label: 'Per month', type: 'money', width: 130, readOnly: fromVendors }]}
+            extra={[{ label: '', render: (e) => (fromVendors(e) ? <Link to="/vendors" className="small">from Vendors</Link> : null) }]}
           />
-          <p className="small muted">Trainer pay is calculated from the Membership tiers, so don’t list it here. Items named “Rent” or “CAM” are also charged during the pre-opening months.</p>
+          <p className="small muted">Trainer pay is calculated from the Membership tiers, so don’t list it here. Software, cleaning and maintenance use the total of what’s picked on the Software &amp; Vendors page once something is picked there.</p>
         </div>
       </div>
 

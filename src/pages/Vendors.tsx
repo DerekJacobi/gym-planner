@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useSection } from '../lib/useSection';
 import { DEFAULT_VENDORS, type VendorRow, type VendorsData } from '../data/seeds';
+import { vendorTotals } from '../lib/calc';
 import { $, EditableTable, Kpi, PageHead, uid } from '../components/ui';
 import { DecisionPanel } from '../components/DecisionPanel';
 
 const CATS: { key: keyof VendorsData; label: string; hint: string }[] = [
-  { key: 'software', label: 'Gym software', hint: 'Billing, scheduling PT sessions, member app, door access integration. Prices change often. Get current quotes and fill in.' },
+  { key: 'software', label: 'Gym software', hint: 'Billing, scheduling PT sessions, member app, door access integration. Pick a billing/scheduling system and, if you want one, a workout-programming app. Prices researched Dec 2026; confirm before signing.' },
   { key: 'cleaning', label: 'Cleaning', hint: 'Compare nightly vs. 3×/week, what’s included (locker rooms, mats, equipment wipe-down), and proof of insurance.' },
   { key: 'maintenance', label: 'Maintenance', hint: 'Preventive service for cardio/strength equipment, HVAC service contract, handyman.' },
 ];
@@ -14,12 +15,16 @@ export default function Vendors() {
   const { value: v, update, state, meta } = useSection('vendors', DEFAULT_VENDORS);
   const [tab, setTab] = useState<keyof VendorsData>('software');
   const cat = CATS.find((c) => c.key === tab)!;
-  const chosen = CATS.map((c) => ({ c, row: v[c.key].find((r) => r.chosen) }));
+  const tot = vendorTotals(v);
   return (
     <>
-      <PageHead title="Software & Vendors" sub="Compare quotes and pick one per category." state={state} meta={meta} />
+      <PageHead title="Software & Vendors" sub="Compare quotes and tick everything you’ll use. Each total adds up all picked rows, and Projections uses it." state={state} meta={meta} />
       <div className="kpis">
-        {chosen.map(({ c, row }) => <Kpi key={c.key} label={c.label} value={row ? row.name : '—'} sub={row ? `${$(row.monthly)}/mo + ${$(row.setup)} setup` : 'not chosen'} />)}
+        {CATS.map((c) => { const t = tot[c.key]; return (
+          <Kpi key={c.key} label={`${c.label} (picked)`} value={t.names.length ? `${$(t.monthly)}/mo` : '—'}
+            sub={t.names.length ? `${t.names.join(' + ')}${t.setup ? ` · ${$(t.setup)} setup` : ''}` : 'nothing picked yet'} />
+        ); })}
+        <Kpi label="All vendors" value={`${$(tot.software.monthly + tot.cleaning.monthly + tot.maintenance.monthly)}/mo`} sub="used in Projections once picked" />
       </div>
       <div className="tabs">{CATS.map((c) => <button key={c.key} className={tab === c.key ? 'on' : ''} onClick={() => setTab(c.key)}>{c.label}</button>)}</div>
       <div className="card">
