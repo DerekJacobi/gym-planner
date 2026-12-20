@@ -14,8 +14,8 @@ import Vendors from './pages/Vendors';
 import Colors from './pages/Colors';
 
 const NAV = [
-  ['/', 'Dashboard'], ['/floorplan', 'Floor Plan'], ['/permits', 'Permits'], ['/membership', 'Membership & Pricing'],
-  ['/equipment', 'Equipment'], ['/buildout', 'Build-out'], ['/projections', 'Presale & Projections'],
+  ['/', 'Dashboard'], ['/projections', 'Presale & Projections'], ['/floorplan', 'Floor Plan'], ['/permits', 'Permits'],
+  ['/membership', 'Membership & Pricing'], ['/equipment', 'Equipment'], ['/buildout', 'Build-out'],
   ['/vendors', 'Software & Vendors'], ['/colors', 'Colors & Brand'],
 ] as const;
 

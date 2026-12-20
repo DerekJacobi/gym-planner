@@ -29,6 +29,7 @@ export default function Projections() {
   const build = costs.buildout.expectedC;
   const startup = equip + build;
   const r = project(p, p.scenarios[p.active], m, startup);
+  const best = r.rows.reduce<(typeof r.rows)[number] | null>((a, x) => (!a || x.net > a.net ? x : a), null);
   const all = Object.fromEntries(SC.map((k) => [k, project(p, p.scenarios[k], m, startup)]));
   const chart = r.rows.map((x) => ({ label: x.label, Revenue: Math.round(x.revenue), Expenses: Math.round(x.trainerCost + x.processing + x.fixed), Cash: Math.round(x.cash), Members: Math.round(x.members) }));
   const fmtK = (v: number) => (Math.abs(v) >= 1000 ? `${v < 0 ? '-' : ''}$${Math.round(Math.abs(v) / 1000)}k` : `$${v}`);
@@ -45,6 +46,7 @@ export default function Projections() {
         <Kpi label="Cash on opening day" value={<span style={{ color: r.openingCash < 0 ? 'var(--err)' : undefined }}>{$(r.openingCash)}</span>} sub={`after lease deposit ${$(r.leaseDeposit)}, pre-open costs ${$(r.preOpenCost)}, presale fees +${$(r.presaleDeposits)}`} />
         <Kpi label="Break-even month" value={r.breakEvenMonth ? `Month ${r.breakEvenMonth}` : 'Not in 24 mo'} sub={r.breakEvenMonth ? r.rows[r.breakEvenMonth - 1].label : 'raise price/members or cut costs'} />
         <Kpi label="Lowest cash point" value={<span style={{ color: r.lowestCash < 0 ? 'var(--err)' : undefined }}>{$(r.lowestCash)}</span>} sub={r.lowestCash < 0 ? 'You’d run out of cash. Need more funding.' : 'cushion remaining'} />
+        <Kpi label="Max monthly profit" value={<span style={{ color: best && best.net < 0 ? 'var(--err)' : undefined }}>{best ? $(best.net) : '—'}</span>} sub={best ? `${best.label} · ${$(best.revenue)} revenue, ${Math.round(best.members)} members` : ''} />
         <Kpi label={`Members at month ${p.months}`} value={Math.round(r.rows.at(-1)?.members ?? 0)} sub={r.capacityMembers ? `trainer capacity ${r.capacityMembers}` : ''} />
       </div>
 
