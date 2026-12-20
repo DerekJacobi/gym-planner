@@ -52,7 +52,8 @@ export default function FloorPlan() {
   };
   if (zone !== 'main' && !tabs.some((t) => t.id === zone)) setTimeout(() => setZoneKey('main'));
   const snap = zone === 'main' ? 0.5 : 0.25;
-  const warnings = useMemo(() => checkLayout(layout.items, lib, W, H, SPACE.ceiling), [layout.items, lib, W, H]);
+  const rearWall = zone === 'main' ? SPACE.rear : 0;
+  const warnings = useMemo(() => checkLayout(layout.items, lib, W, H, SPACE.ceiling, rearWall), [layout.items, lib, W, H, rearWall]);
   const selected = layout.items.find((i) => i.id === sel) ?? null;
 
   const setZoneState = (patch: Partial<typeof z>) => update((prev) => ({ ...prev, zones: { ...prev.zones, [zone]: { ...prev.zones[zone], ...patch } } }));
@@ -107,7 +108,7 @@ export default function FloorPlan() {
 
   return (
     <>
-      <PageHead title="Floor Plan" sub={`${SPACE.width}′ wide × ${SPACE.depth}′ deep · ${SPACE.ceiling}′ ceiling · drag to move, corner handle to resize, R to rotate, Delete to remove`} state={state} meta={meta} />
+      <PageHead title="Floor Plan" sub={`${SPACE.width}′ wide × ${SPACE.depth}′ deep (${SPACE.depth - SPACE.rear}′ gym floor + ${SPACE.rear}′ walled-off rear) · ${SPACE.ceiling}′ ceiling · drag to move, corner handle to resize, R to rotate, Delete to remove`} state={state} meta={meta} />
       <div className="tabs">
         {tabs.map((t) => <button key={t.id} className={zone === t.id ? 'on' : ''} onClick={() => { setZone(t.id); setSel(null); }}>{t.label}{fp.zones[t.id]?.chosenId ? ' ★' : ''}</button>)}
       </div>
@@ -143,7 +144,7 @@ export default function FloorPlan() {
       {compare ? (
         <div className="compare">
           {z.layouts.map((l) => {
-            const w = checkLayout(l.items, lib, W, H, SPACE.ceiling);
+            const w = checkLayout(l.items, lib, W, H, SPACE.ceiling, rearWall);
             return (
               <div key={l.id} className="card" style={{ marginBottom: 0, outline: l.id === z.chosenId ? '2px solid var(--brand)' : undefined }}>
                 <div className="row" style={{ marginBottom: 6 }}><b>{l.id === z.chosenId ? '★ ' : ''}{l.name}</b></div>
@@ -218,7 +219,7 @@ export default function FloorPlan() {
               <table><tbody>
                 <tr><td>Total</td><td className="num">{Math.round(W * H).toLocaleString()} sq ft</td></tr>
                 {rooms.map((r) => <tr key={r.id}><td>{r.label}</td><td className="num">{Math.round(r.w * r.h)} sq ft</td></tr>)}
-                {zone === 'main' && <tr><td><b>Training floor</b></td><td className="num"><b>{Math.round(W * H - sum(rooms.map((r) => r.w * r.h))).toLocaleString()} sq ft</b></td></tr>}
+                {zone === 'main' && <tr><td><b>Training floor</b></td><td className="num"><b>{Math.round(W * (H - SPACE.rear) - sum(rooms.filter((r) => r.y + r.h / 2 >= SPACE.rear).map((r) => r.w * r.h))).toLocaleString()} sq ft</b></td></tr>}
                 <tr><td>Est. cost of items</td><td className="num">{money(layoutCost(layout))}</td></tr>
               </tbody></table>
             </div>
@@ -297,6 +298,14 @@ function Canvas({ items, lib, W, H, zone, snap = 0.5, sel, setSel, warnings, hal
       <text x={W / 2} y={-0.8} fontSize={fontBase * 1.1} textAnchor="middle" fill="#6b7280">{fmtFt(W)} {zone === 'main' ? '· BACK WALL' : ''}</text>
       <text x={-0.8} y={H / 2} fontSize={fontBase * 1.1} textAnchor="middle" fill="#6b7280" transform={`rotate(-90 ${-0.8} ${H / 2})`}>{fmtFt(H)}</text>
       {zone === 'main' && <text x={W / 2} y={H + 1.8} fontSize={fontBase * 1.1} textAnchor="middle" fill="#6b7280">FRONT · ENTRY</text>}
+      {zone === 'main' && SPACE.rear > 0 && (
+        <g pointerEvents="none">
+          <rect x={0} y={0} width={W} height={SPACE.rear} fill="#e5e7eb" opacity={0.45} />
+          <line x1={0} y1={SPACE.rear} x2={W} y2={SPACE.rear} stroke="#1f2937" strokeWidth={0.35} />
+          <text x={W + 0.6} y={SPACE.rear / 2} fontSize={fontBase * 0.9} fill="#6b7280" transform={`rotate(90 ${W + 0.6} ${SPACE.rear / 2})`} textAnchor="middle">REAR · {fmtFt(SPACE.rear)} · existing walls</text>
+          <text x={W + 0.6} y={SPACE.rear + (H - SPACE.rear) / 2} fontSize={fontBase * 0.9} fill="#6b7280" transform={`rotate(90 ${W + 0.6} ${SPACE.rear + (H - SPACE.rear) / 2})`} textAnchor="middle">GYM FLOOR · {fmtFt(H - SPACE.rear)}</text>
+        </g>
+      )}
 
       {halos && sorted.map((it) => {
         const d = lib.find((x) => x.type === it.type);

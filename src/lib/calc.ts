@@ -104,13 +104,16 @@ export function equipmentTotal(e: EquipmentData, counts: Map<string, number>) {
 export type AutoLine = { key: keyof BuildoutRates; item: string; qty: number; unit: string; low: number; expected: number; high: number };
 
 /** Build-out lines calculated from the main floor plan: flooring, turf, mirrors, treadmill circuits. */
-export function autoBuildout(b: BuildoutData, items: PlanItem[], lib: LibraryItem[], W: number, H: number): AutoLine[] {
+/** rear: depth of the walled-off rear area (rooms, hall); its floor is priced as room flooring. */
+export function autoBuildout(b: BuildoutData, items: PlanItem[], lib: LibraryItem[], W: number, H: number, rear = 0): AutoLine[] {
   const kind = (i: PlanItem) => lib.find((d) => d.type === i.type)?.kind;
   const area = (xs: PlanItem[]) => sum(xs.map((i) => i.w * i.h));
   const waste = 1 + (b.wastePct ?? 0) / 100;
-  const rooms = area(items.filter((i) => kind(i) === 'room'));
+  // Rooms on the gym floor (e.g. front desk) vs. the rear area, which is all room flooring
+  const frontRooms = area(items.filter((i) => kind(i) === 'room' && i.y + i.h / 2 >= rear));
+  const rooms = W * rear + frontRooms;
   const turf = area(items.filter((i) => i.type === 'turf'));
-  const rubber = Math.max(0, W * H - rooms - turf);
+  const rubber = Math.max(0, W * (H - rear) - frontRooms - turf);
   const mirrorFt = sum(items.filter((i) => kind(i) === 'mirror').map((i) => Math.max(i.w, i.h)));
   const treadmills = items.filter((i) => i.type === 'treadmill').length;
   const line = (key: keyof BuildoutRates, item: string, qty: number, unit: string): AutoLine => {
@@ -120,7 +123,7 @@ export function autoBuildout(b: BuildoutData, items: PlanItem[], lib: LibraryIte
   return [
     line('rubber', `Rubber flooring, training floor (+${b.wastePct}% waste)`, Math.round(rubber * waste), 'sq ft'),
     line('turf', `Turf (+${b.wastePct}% waste)`, Math.round(turf * waste), 'sq ft'),
-    line('roomFloor', `Room flooring: office, desk, locker rooms (+${b.wastePct}% waste)`, Math.round(rooms * waste), 'sq ft'),
+    line('roomFloor', `Room flooring: ${rear ? 'rear area (locker rooms, office, hall) + front desk' : 'office, desk, locker rooms'} (+${b.wastePct}% waste)`, Math.round(rooms * waste), 'sq ft'),
     line('mirror', `Mirrors: ${Math.round(mirrorFt)} ft of wall × ${b.mirrorHeight} ft tall`, Math.round(mirrorFt * b.mirrorHeight), 'sq ft'),
     line('circuit', 'Dedicated 20A circuits for treadmills', treadmills, 'each'),
   ];
@@ -228,7 +231,8 @@ export function exitClearZone(door: Box, W: number, H: number): Box {
   return door.y + door.h / 2 < H / 2 ? { x: door.x, y: door.y + door.h, w: door.w, h: d } : { x: door.x, y: door.y - d, w: door.w, h: d };
 }
 
-export function checkLayout(items: PlanItem[], lib: LibraryItem[], W: number, H: number, ceiling: number): Warning[] {
+/** rear: y of an existing full-width wall (0 = none). Items may not straddle it; doors may. */
+export function checkLayout(items: PlanItem[], lib: LibraryItem[], W: number, H: number, ceiling: number, rear = 0): Warning[] {
   const out: Warning[] = [];
   const def = (t: string) => lib.find((l) => l.type === t);
   const solid = items.filter((i) => !['exit', 'mirror'].includes(def(i.type)?.kind ?? ''));
@@ -237,6 +241,10 @@ export function checkLayout(items: PlanItem[], lib: LibraryItem[], W: number, H:
 
   for (const i of items) {
     if (i.x < -0.01 || i.y < -0.01 || i.x + i.w > W + 0.01 || i.y + i.h > H + 0.01) out.push({ level: 'error', msg: `${i.label} is outside the walls`, ids: [i.id] });
+  }
+  if (rear > 0) for (const i of items) {
+    if (def(i.type)?.kind === 'exit') continue;
+    if (i.y < rear - 0.01 && i.y + i.h > rear + 0.01) out.push({ level: 'error', msg: `${i.label} crosses the existing rear wall`, ids: [i.id] });
   }
   for (let a = 0; a < solid.length; a++)
     for (let b = a + 1; b < solid.length; b++) {

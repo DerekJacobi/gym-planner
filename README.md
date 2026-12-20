@@ -1,6 +1,6 @@
 # Gym Planner
 
-A private team website for planning the gym opening in Northport, NY (36′ wide × 62′ deep, 2,232 sq ft, 10′ ceilings, personal-training focused).
+A private team website for planning the gym opening in Northport, NY (36′ wide × 87′ deep: 62′ gym floor + 25′ walled-off rear area, 3,132 sq ft, 10′ ceilings, personal-training focused).
 
 **Pages:** Dashboard · Floor Plan (drag-and-drop, with Front Desk / Office / Lockers sub-plans) · Permits · Membership & Pricing · Equipment · Build-out · Presale & Projections · Software & Vendors · Colors & Brand. Each page has a decision log with comments.
 

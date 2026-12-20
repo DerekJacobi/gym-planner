@@ -11,14 +11,14 @@ export default function Buildout() {
   const { fp, e, equipment } = useStartup();
   const lines = b.lines.filter((l) => !RETIRED_BUILDOUT_LINES.includes(l.id));
   const main = pickLayout(fp.zones.main);
-  const auto = autoBuildout(b, main?.items ?? [], libraryFor('main', e.catalog), SPACE.width, SPACE.depth);
+  const auto = autoBuildout(b, main?.items ?? [], libraryFor('main', e.catalog), SPACE.width, SPACE.depth, SPACE.rear);
   const t = buildoutTotals({ ...b, lines }, auto);
   const sf = SPACE.width * SPACE.depth;
   const setRate = (key: keyof typeof b.rates, patch: Partial<Rate>) => update({ ...b, rates: { ...b.rates, [key]: { ...b.rates[key], ...patch } } });
 
   return (
     <>
-      <PageHead title="Initial Build-out" sub={`${SPACE.width}′ × ${SPACE.depth}′ = ${sf.toLocaleString()} sq ft, ${SPACE.ceiling}′ ceilings`} state={state} meta={meta} />
+      <PageHead title="Initial Build-out" sub={`${SPACE.width}′ × ${SPACE.depth}′ = ${sf.toLocaleString()} sq ft (${SPACE.depth - SPACE.rear}′ gym floor + ${SPACE.rear}′ walled-off rear), ${SPACE.ceiling}′ ceilings`} state={state} meta={meta} />
       <div className="kpis">
         <Kpi label="Build-out, expected (with contingency)" value={$(t.expectedC)} sub={`low ${$(t.lowC)} · high ${$(t.highC)}`} />
         <Kpi label="Equipment (from Equipment tab)" value={$(equipment.total)} sub="incl. tax & shipping" />

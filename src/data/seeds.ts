@@ -1,7 +1,9 @@
 // Default content for every module. Edit freely: once saved, the team's data
 // in the database is used instead.
 
-export const SPACE = { width: 36, depth: 62, ceiling: 10 }; // feet: width = entry wall, depth = entry to back wall
+/** feet. depth = entry wall to back wall: a 62 ft gym floor in front of a 25 ft rear area (locker rooms, office) that is already walled off. */
+export const SPACE = { width: 36, depth: 87, ceiling: 10, rear: 25 };
+export const GYM_DEPTH = SPACE.depth - SPACE.rear;
 
 // ---------------------------------------------------------------- floor plan
 export type ZoneId = 'main' | 'frontdesk' | 'office' | 'lockers';
@@ -109,25 +111,28 @@ export const DEFAULT_FLOORPLAN: FloorplanData = {
       chosenId: null,
       layouts: [
         L('m1', 'Northshore concept: turf down the middle', [
-          it('e1', 'exit', 16.5, 61.5), sized(it('e2', 'exit', 0, 14), 0.5, 3),
-          // Back wall: office next to the restroom, then the two locker rooms
-          it('of', 'office-zone', 0, 0), it('rr', 'restroom', 8, 0),
-          { ...it('lm', 'lockers-zone', 16, 0), label: "Men's locker room" },
-          { ...it('lw', 'lockers-zone', 26, 0), label: "Women's locker room" },
-          sized(it('st', 'storage', 0, 10), 8, 4), it('jc', 'janitor', 8, 8),
-          // Center turf lane from the entry toward the locker rooms
-          sized(it('tf', 'turf', 14, 18), 8, 30),
-          // Left wall: mirrors, racks on platforms set 2 ft off the wall
-          it('r1', 'rack-platform', 2.5, 18), it('r2', 'rack-platform', 2.5, 29), it('r3', 'rack-platform', 2.5, 40),
-          sized(it('mr', 'mirror', 0, 17), 0.25, 45),
+          // Rear area (y 0–25, already walled off): locker rooms, office beside the restroom, hall to the gym
+          { ...sized(it('lm', 'lockers-zone', 0, 0), 11, 15), label: "Men's locker room" },
+          { ...sized(it('lw', 'lockers-zone', 11, 0), 11, 15), label: "Women's locker room" },
+          it('rr', 'restroom', 22, 0), it('of', 'office-zone', 22, 8),
+          sized(it('st', 'storage', 30, 0), 6, 10), it('jc', 'janitor', 30, 10),
+          it('hd', 'exit', 16.5, 24.75),
+          // Gym floor (y 25–87). Back of the floor: open PT stations
+          it('p1', 'pt-station', 2.5, 28), it('p2', 'pt-station', 24, 28),
+          // Center turf lane toward the entry
+          sized(it('tf', 'turf', 14, 33), 8, 40),
+          // Left wall: mirrors, racks on platforms set 2 ft off the wall, side exit
+          sized(it('e2', 'exit', 0, 39), 0.5, 3),
+          it('r1', 'rack-platform', 2.5, 43), it('r2', 'rack-platform', 2.5, 54), it('r3', 'rack-platform', 2.5, 65),
+          sized(it('mr', 'mirror', 0, 43), 0.25, 30),
           // Front left: dumbbells + benches by the entry
-          sized(it('db', 'dumbbell-rack', 0.5, 51), 2.5, 8), it('b1', 'adj-bench', 6, 52), it('b2', 'adj-bench', 10, 52),
+          sized(it('db', 'dumbbell-rack', 0.5, 76), 2.5, 8), it('b1', 'adj-bench', 6, 77), it('b2', 'adj-bench', 10, 77),
           // Right side: cardio next to the turf, cable + machines on the wall
-          it('t1', 'treadmill', 24, 17), it('t2', 'treadmill', 24, 27), it('bk', 'bike', 24.5, 36), it('rw', 'rower', 24.5, 42),
-          sized(it('ft', 'functional-trainer', 31.5, 17), 4, 6), it('s1', 'selectorized', 31.5, 26), it('s2', 'selectorized', 31.5, 35), it('s3', 'selectorized', 31.5, 44),
+          it('t1', 'treadmill', 24, 42), it('t2', 'treadmill', 24, 52), it('bk', 'bike', 24.5, 61), it('rw', 'rower', 24.5, 67),
+          sized(it('ft', 'functional-trainer', 31.5, 42), 4, 6), it('s1', 'selectorized', 31.5, 51), it('s2', 'selectorized', 31.5, 60), it('s3', 'selectorized', 31.5, 69),
           // Front: entry + front desk
-          it('fd', 'frontdesk-zone', 22, 52),
-        ], 'Based on the Northshore Athletics concept, fitted to 36 ft × 62 ft: office beside the restroom and locker rooms on the back wall, turf down the center, racks left, cardio and machines right, desk by the entry.'),
+          it('fd', 'frontdesk-zone', 22, 77), it('e1', 'exit', 16.5, 86.5),
+        ], 'Based on the Northshore Athletics concept: 62 ft gym floor in front of the 25 ft walled-off rear area. Locker rooms, restroom and office (next to the restroom) in the rear; turf down the center, racks left, cardio and machines right, desk by the entry.'),
       ],
     },
     frontdesk: {
@@ -252,7 +257,7 @@ export const BUILD_ESTIMATES: Record<string, { low: number; expected: number; hi
   b1: { low: 4000, expected: 8000, high: 15000, notes: 'Sealed drawings for a ~2,200 sf fit-out incl. MEP' },
   b2: { low: 1500, expected: 3500, high: 7000, notes: 'Usually a % of construction cost; confirm with Village/Town' },
   b3: { low: 0, expected: 3000, high: 8000, notes: '$0 if the space is a clean white box' },
-  b4: { low: 10000, expected: 18000, high: 28000, notes: '~120 linear ft of 10 ft wall, metal stud + drywall, taped' },
+  b4: { low: 2000, expected: 6000, high: 12000, notes: 'Rear area is already walled off; this covers changes there and any new partitions (e.g. front desk wall)' },
   b5: { low: 5000, expected: 8000, high: 12000, notes: '~4,400 sf of wall + black ceiling' },
   b9: { low: 5000, expected: 15000, high: 35000, notes: 'Low: existing unit OK; high: new 5–7.5 ton rooftop unit' },
   b10: { low: 4000, expected: 8000, high: 15000, notes: 'Outlets, desk/office, panel work (treadmill circuits are calculated above)' },

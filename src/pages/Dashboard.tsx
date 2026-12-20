@@ -35,7 +35,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHead title={`${colors.gymName || 'Gym'}: opening plan`} sub={`${SPACE.width}′ wide × ${SPACE.depth}′ deep · ${(SPACE.width * SPACE.depth).toLocaleString()} sq ft · ${SPACE.ceiling}′ ceilings · Northport, NY · personal-training gym`} />
+      <PageHead title={`${colors.gymName || 'Gym'}: opening plan`} sub={`${SPACE.width}′ × ${SPACE.depth}′ (${SPACE.depth - SPACE.rear}′ gym floor + ${SPACE.rear}′ rear rooms) · ${(SPACE.width * SPACE.depth).toLocaleString()} sq ft · ${SPACE.ceiling}′ ceilings · Northport, NY · personal-training gym`} />
       <div className="kpis">
         <Kpi label="Equipment" value={$(costs.equipment.total)} />
         <Kpi label="Build-out (expected)" value={$(costs.buildout.expectedC)} />

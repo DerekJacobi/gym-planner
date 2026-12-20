@@ -7,7 +7,7 @@ export function startupFrom(fp: FloorplanData, e: EquipmentData, b: BuildoutData
   const counts = placedCounts(fp);
   const equipment = equipmentTotal(e, counts);
   const mainItems = pickLayout(fp.zones.main)?.items ?? [];
-  const auto = autoBuildout(b, mainItems, libraryFor('main', e.catalog), SPACE.width, SPACE.depth);
+  const auto = autoBuildout(b, mainItems, libraryFor('main', e.catalog), SPACE.width, SPACE.depth, SPACE.rear);
   const buildout = buildoutTotals({ ...b, lines: b.lines.filter((l) => !RETIRED_BUILDOUT_LINES.includes(l.id)) }, auto);
   return { counts, equipment, auto, buildout, total: equipment.total + buildout.expectedC };
 }

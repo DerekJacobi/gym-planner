@@ -93,15 +93,15 @@ describe('equipment and build-out from the floor plan', () => {
   });
   it('calculates flooring, mirrors and circuits from the default layout', () => {
     const items = fp.zones.main.layouts[0].items;
-    const a = autoBuildout(DEFAULT_BUILDOUT, items, LIBRARY.main, SPACE.width, SPACE.depth);
+    const a = autoBuildout(DEFAULT_BUILDOUT, items, LIBRARY.main, SPACE.width, SPACE.depth, SPACE.rear);
     const q = Object.fromEntries(a.map((l) => [l.key, l.qty]));
-    // rooms 612 sq ft, turf 240, rubber 2,232 − 612 − 240 = 1,380 (+10% waste)
-    expect(q.rubber).toBe(1518);
-    expect(q.turf).toBe(264);
-    expect(q.roomFloor).toBe(673);
-    expect(q.mirror).toBe(270); // 45 ft × 6 ft
+    // gym floor 36×62 = 2,232 − front desk 140 − turf 320 = 1,772 rubber; rear 36×25 = 900 + desk 140 room flooring (+10% waste)
+    expect(q.rubber).toBe(1949);
+    expect(q.turf).toBe(352);
+    expect(q.roomFloor).toBe(1144);
+    expect(q.mirror).toBe(180); // 30 ft × 6 ft
     expect(q.circuit).toBe(2);
-    expect(a.find((l) => l.key === 'mirror')!.expected).toBe(270 * 20);
+    expect(a.find((l) => l.key === 'mirror')!.expected).toBe(180 * 20);
   });
 });
 
@@ -111,12 +111,20 @@ describe('floor plan checks', () => {
   });
   it('default layouts have no warnings', () => {
     const main = DEFAULT_FLOORPLAN.zones.main.layouts[0].items;
-    expect(checkLayout(main, LIBRARY.main, SPACE.width, SPACE.depth, SPACE.ceiling)).toEqual([]);
+    expect(checkLayout(main, LIBRARY.main, SPACE.width, SPACE.depth, SPACE.ceiling, SPACE.rear)).toEqual([]);
     for (const z of ['frontdesk', 'office', 'lockers'] as const) {
       const room = main.find((i) => i.type === ZONE_LINK[z].type)!;
       const items = DEFAULT_FLOORPLAN.zones[z].layouts[0].items;
       expect(checkLayout(items, LIBRARY[z], room.w, room.h, SPACE.ceiling)).toEqual([]);
     }
+  });
+  it('flags items crossing the existing rear wall, but not doors', () => {
+    const items = [
+      { id: 'a', type: 'treadmill', x: 10, y: 22, w: 3, h: 7, label: 'Treadmill' },
+      { id: 'd', type: 'exit', x: 20, y: 24.75, w: 3, h: 0.5, label: 'Door' },
+    ];
+    const w = checkLayout(items, LIBRARY.main, 36, 87, 10, 25);
+    expect(w.map((x) => x.msg)).toEqual(['Treadmill crosses the existing rear wall']);
   });
   it('flags overlap, blocked exit and low ceiling', () => {
     const lib = LIBRARY.main;
