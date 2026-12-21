@@ -42,7 +42,7 @@ describe('membership math', () => {
 describe('projection', () => {
   const p: ProjectionsData = {
     ...DEFAULT_PROJECTIONS,
-    expenses: [{ id: 'r', name: 'Rent', monthly: 1300 }],
+    expenses: [{ id: 'r', name: 'Rent', monthly: 1300 }], otherIncome: [],
     preOpenMonths: 0, securityMonths: 0, upfrontMonths: 0, presaleMarketing: 0, startingCash: 10000, processingPct: 0, months: 3,
   };
   it('matches a hand-worked case', () => {
@@ -70,6 +70,12 @@ describe('projection', () => {
     expect(r.leaseDeposit).toBe(5200);
     expect(r.openingCash).toBe(800);
     expect(r.rows[0].fixed).toBe(1300); // first month's rent is paid in month 1
+  });
+  it('adds space rent from independent trainers to revenue, with no processing fee', () => {
+    const r = project({ ...p, processingPct: 3, otherIncome: [{ id: 'i', name: 'Trainer rent', monthly: 2000 }, { id: 'j', name: 'Trainer rent', monthly: 2000 }] }, { presaleMembers: 5, newPerMonth: 0, churnPct: 0 }, simpleMembership, 4000);
+    expect(r.rows[0].otherIncome).toBe(4000);
+    expect(r.rows[0].revenue).toBeCloseTo(2600 + 4000);
+    expect(r.rows[0].processing).toBeCloseTo(2600 * 0.03);
   });
 });
 

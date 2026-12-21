@@ -131,16 +131,28 @@ export default function Projections() {
       </div>
 
       <div className="card">
+        <h2>Other monthly income <span className="muted small">({$(sum((p.otherIncome ?? []).map((x) => x.monthly)))} / mo)</span></h2>
+        <EditableTable<Expense>
+          rows={p.otherIncome ?? []}
+          onChange={(otherIncome) => set({ otherIncome })}
+          newRow={() => ({ id: uid(), name: '', monthly: 0 })}
+          addLabel="+ Add income"
+          cols={[{ key: 'name', label: 'Income' }, { key: 'monthly', label: 'Per month', type: 'money', width: 130 }]}
+        />
+        <p className="small muted">Added to revenue every month from opening, with no card-processing fee. Independent trainers renting 9–5 use floor space and equipment during those hours, so check the Membership capacity numbers still work for your own trainers.</p>
+      </div>
+
+      <div className="card">
         <h2>Month by month ({p.active})</h2>
         <div className="tablewrap">
           <table>
-            <thead><tr><th>#</th><th>Month</th><th className="num">Members</th><th className="num">New</th><th className="num">Lost</th><th className="num">Revenue</th><th className="num">Trainer pay</th><th className="num">Processing</th><th className="num">Fixed</th><th className="num">Net</th><th className="num">Cash</th></tr></thead>
+            <thead><tr><th>#</th><th>Month</th><th className="num">Members</th><th className="num">New</th><th className="num">Lost</th><th className="num">Revenue</th><th className="num">incl. space rent</th><th className="num">Trainer pay</th><th className="num">Processing</th><th className="num">Fixed</th><th className="num">Net</th><th className="num">Cash</th></tr></thead>
             <tbody>
               {r.rows.map((x) => (
                 <tr key={x.index}>
                   <td style={{ padding: 6 }}>{x.index}</td><td>{x.label}</td>
                   <td className="num">{Math.round(x.members)}</td><td className="num">{Math.round(x.newMembers)}</td><td className="num">{Math.round(x.churned)}</td>
-                  <td className="num">{$(x.revenue)}</td><td className="num">{$(x.trainerCost)}</td><td className="num">{$(x.processing)}</td><td className="num">{$(x.fixed)}</td>
+                  <td className="num">{$(x.revenue)}</td><td className="num">{$(x.otherIncome)}</td><td className="num">{$(x.trainerCost)}</td><td className="num">{$(x.processing)}</td><td className="num">{$(x.fixed)}</td>
                   <td className="num" style={{ color: x.net < 0 ? 'var(--err)' : 'var(--ok)' }}>{$(x.net)}</td>
                   <td className="num" style={{ color: x.cash < 0 ? 'var(--err)' : undefined }}>{$(x.cash)}</td>
                 </tr>

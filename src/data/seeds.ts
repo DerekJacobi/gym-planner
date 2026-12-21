@@ -320,6 +320,7 @@ export type ProjectionsData = {
   processingPct: number;
   months: number;
   expenses: Expense[];
+  otherIncome?: Expense[]; // e.g. independent trainers renting space; added to revenue every month
   scenarios: { conservative: Scenario; expected: Scenario; optimistic: Scenario };
   active: 'conservative' | 'expected' | 'optimistic';
 };
@@ -346,6 +347,10 @@ export const DEFAULT_PROJECTIONS: ProjectionsData = {
     { id: 'x10', name: 'Front desk / manager payroll', monthly: 0 },
     { id: 'x11', name: 'Loan payment', monthly: 0 },
     { id: 'x12', name: 'Misc / supplies', monthly: 400 },
+  ],
+  otherIncome: [
+    { id: 'i1', name: 'Independent trainer 1: space rent, 9–5', monthly: 2000 },
+    { id: 'i2', name: 'Independent trainer 2: space rent, 9–5', monthly: 2000 },
   ],
   scenarios: {
     conservative: { presaleMembers: 25, newPerMonth: 6, churnPct: 5 },

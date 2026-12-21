@@ -141,7 +141,7 @@ export function buildoutTotals(b: BuildoutData, auto: AutoLine[] = []) {
 // ------------------------------------------------------------ projections
 export type MonthRow = {
   index: number; label: string; members: number; newMembers: number; churned: number;
-  revenue: number; trainerCost: number; processing: number; fixed: number; net: number; cash: number;
+  revenue: number; otherIncome: number; trainerCost: number; processing: number; fixed: number; net: number; cash: number;
 };
 
 export type ProjectionResult = {
@@ -171,6 +171,7 @@ export function project(
   const b = blendedMember(m);
   const cap = capacity(m).maxMembers || Infinity;
   const fixed = sum(p.expenses.map((e) => e.monthly));
+  const otherIncome = sum((p.otherIncome ?? []).map((e) => e.monthly));
   const rent = sum(p.expenses.filter((e) => /rent|cam/i.test(e.name)).map((e) => e.monthly));
 
   const presale = Math.min(s.presaleMembers, cap);
@@ -199,14 +200,15 @@ export function project(
     const discount = i < m.foundingDiscountMonths ? foundersLeft * b.price * (m.foundingDiscountPct / 100) : 0;
     const newNonPresale = i === 0 ? newMembers - presale : newMembers; // presale already paid enrollment
 
-    const revenue = members * b.price - discount + Math.max(0, newNonPresale) * m.enrollmentFee + members * m.addonRevenuePerMember;
+    const memberRevenue = members * b.price - discount + Math.max(0, newNonPresale) * m.enrollmentFee + members * m.addonRevenuePerMember;
+    const revenue = memberRevenue + otherIncome;
     const trainerCost = members * b.trainerCost;
-    const processing = revenue * (p.processingPct / 100);
+    const processing = memberRevenue * (p.processingPct / 100); // space rent is paid by ACH/check, no card fees
     const net = revenue - trainerCost - processing - fixed;
     cash += net;
     if (breakEven === null && net >= 0) breakEven = i + 1;
     lowest = Math.min(lowest, cash);
-    rows.push({ index: i + 1, label: monthLabel(p.openingDate, i), members, newMembers, churned, revenue, trainerCost, processing, fixed, net, cash });
+    rows.push({ index: i + 1, label: monthLabel(p.openingDate, i), members, newMembers, churned, revenue, otherIncome, trainerCost, processing, fixed, net, cash });
   }
 
   return { rows, startupCost, preOpenCost, presaleDeposits, leaseDeposit, openingCash, breakEvenMonth: breakEven, lowestCash: lowest, capacityMembers: cap === Infinity ? 0 : cap };
