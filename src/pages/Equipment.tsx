@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useSection, useSectionValue } from '../lib/useSection';
+import { useSection } from '../lib/useSection';
 import { DEFAULT_EQUIPMENT, DEFAULT_FLOORPLAN, type CatalogItem, type EquipLine, type ZoneId } from '../data/seeds';
-import { equipmentTotal, placedCounts, sum } from '../lib/calc';
+import { equipmentTotal, lockerRooms, placedCounts, sum } from '../lib/calc';
 import { $, EditableTable, Field, Kpi, Num, PageHead, uid } from '../components/ui';
 import { DecisionPanel } from '../components/DecisionPanel';
 
@@ -11,12 +11,20 @@ type Filter = ZoneId | 'all' | 'custom';
 
 export default function Equipment() {
   const { value: e, update, state, meta } = useSection('equipment', DEFAULT_EQUIPMENT);
-  const fp = useSectionValue('floorplan', DEFAULT_FLOORPLAN);
+  const { value: fp, update: updateFp } = useSection('floorplan', DEFAULT_FLOORPLAN);
   const [filter, setFilter] = useState<Filter>('all');
   const counts = placedCounts(fp);
   const t = equipmentTotal(e, counts);
   const onPlan = (c: CatalogItem) => counts.get(c.id) ?? 0;
   const qty = (c: CatalogItem) => onPlan(c) + (c.extraQty || 0);
+  // which layout each area's counts come from (sets the same ★ chosen flag as the Floor Plan page)
+  const planZones: { key: string; label: string }[] = [
+    { key: 'main', label: 'Gym floor' }, { key: 'frontdesk', label: 'Front desk' }, { key: 'office', label: 'Office' },
+    ...lockerRooms(fp).map((r) => fp.zones['room:' + r.id] ? { key: 'room:' + r.id, label: r.label } : null).filter((x): x is { key: string; label: string } => !!x),
+  ];
+  if (lockerRooms(fp).some((r) => !fp.zones['room:' + r.id])) planZones.push({ key: 'lockers', label: 'Shared locker plan' });
+  const choose = (key: string, id: string) =>
+    updateFp((prev) => ({ ...prev, zones: { ...prev.zones, [key]: { ...prev.zones[key], chosenId: id || null } } }));
 
   const shown = e.catalog.filter((c) => filter === 'all' || (filter === 'custom' ? c.custom : c.zone === filter));
   const setCatalog = (catalog: CatalogItem[]) => update({ ...e, catalog });
@@ -55,7 +63,7 @@ export default function Equipment() {
       <div className="card">
         <h2>Equipment & furniture</h2>
         <p className="small muted" style={{ marginTop: 0 }}>
-          <b>On plan</b> counts what’s placed in each area’s chosen layout (or the one being edited); each locker room is counted from its own plan.
+          <b>On plan</b> counts every item in the layout selected below for each area (the same ★ chosen layout as on the Floor Plan). Rooms, doors and mirrors are priced in Build-out; each locker room is counted from its own plan.
           Use <b>Extra</b> for spares or items you haven’t placed yet. New equipment you add appears in the Floor Plan’s Add list for its area, at the size you enter.
         </p>
         {(() => {
@@ -66,6 +74,23 @@ export default function Equipment() {
             </p>
           );
         })()}
+        <div className="row" style={{ marginBottom: 10, gap: 14, alignItems: 'flex-end' }}>
+          <b className="small">Count from:</b>
+          {planZones.map(({ key, label }) => {
+            const z = fp.zones[key];
+            if (!z) return null;
+            const open = z.layouts.find((l) => l.id === z.activeId)?.name ?? '';
+            return (
+              <label key={key} className="small">
+                {label}<br />
+                <select value={z.chosenId ?? ''} onChange={(ev) => choose(key, ev.target.value)} style={!z.chosenId && z.layouts.length > 1 ? { borderColor: 'var(--warn, #b45309)' } : undefined}>
+                  {(!z.chosenId) && <option value="">Not chosen: using “{open}”</option>}
+                  {z.layouts.map((l) => <option key={l.id} value={l.id}>★ {l.name}</option>)}
+                </select>
+              </label>
+            );
+          })}
+        </div>
         <div className="row" style={{ marginBottom: 10 }}>
           {(['all', 'main', 'frontdesk', 'office', 'lockers', 'custom'] as Filter[]).map((f) => (
             <button key={f} className={filter === f ? 'sel' : ''} onClick={() => setFilter(f)}>
