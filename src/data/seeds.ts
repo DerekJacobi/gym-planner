@@ -225,6 +225,7 @@ export type CatalogItem = {
   w: number; h: number; clearance: number; useHeight?: number; color: string;
   unitCost: number; extraQty: number; vendor: string; condition: 'new' | 'used'; status: EquipStatus; link: string;
   custom?: boolean;
+  note?: string; // size/clearance source or storage note, shown on the floor plan
 };
 export type EquipmentData = { catalog: CatalogItem[]; lines: EquipLine[]; taxShippingPct: number };
 

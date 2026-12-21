@@ -58,6 +58,14 @@ export default function Equipment() {
           <b>On plan</b> counts what’s placed in each area’s chosen layout (or the one being edited); each locker room is counted from its own plan.
           Use <b>Extra</b> for spares or items you haven’t placed yet. New equipment you add appears in the Floor Plan’s Add list for its area, at the size you enter.
         </p>
+        {(() => {
+          const unsized = e.catalog.filter((c) => c.custom && c.w === 4 && c.h === 4);
+          return unsized.length > 0 && (
+            <p className="small" style={{ color: 'var(--warn, #b45309)' }}>
+              ⚠ {unsized.length} added item{unsized.length > 1 ? 's' : ''} still use the 4×4 ft placeholder size: {unsized.map((c) => c.label).join(', ')}. Enter the real width/depth from the spec sheet so the floor plan checks are accurate.
+            </p>
+          );
+        })()}
         <div className="row" style={{ marginBottom: 10 }}>
           {(['all', 'main', 'frontdesk', 'office', 'lockers', 'custom'] as Filter[]).map((f) => (
             <button key={f} className={filter === f ? 'sel' : ''} onClick={() => setFilter(f)}>
@@ -83,6 +91,7 @@ export default function Equipment() {
             { key: 'vendor', label: 'Vendor' },
             { key: 'status', label: 'Status', type: 'select', options: ['researching', 'quoted', 'ordered', 'delivered'], width: 110 },
             { key: 'link', label: 'Link', type: 'url' },
+            { key: 'note', label: 'Size note' },
           ]}
           extra={[
             { label: 'Area', render: (c) => c.custom

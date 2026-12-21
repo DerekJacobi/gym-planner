@@ -71,7 +71,7 @@ export function libraryFor(zoneKey: string, catalog: CatalogItem[]): LibraryItem
   });
   const custom: LibraryItem[] = cat.filter((c) => !LIBRARY[zone].some((b) => b.type === c.type)).map((c) => ({
     type: c.type, label: c.label, w: c.w, h: c.h, kind: zone === 'main' ? 'equipment' : 'furniture',
-    clearance: c.clearance, useHeight: c.useHeight, cost: c.unitCost, category: c.category, color: c.color,
+    clearance: c.clearance, useHeight: c.useHeight, cost: c.unitCost, category: c.category, color: c.color, note: c.note,
   }));
   return [...base, ...custom];
 }
